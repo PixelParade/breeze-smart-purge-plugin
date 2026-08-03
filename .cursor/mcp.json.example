@@ -1,5 +1,12 @@
 {
   "mcpServers": {
+    "cloudways-full": {
+      "url": "https://mcp.cloudways.com/mcp/",
+      "headers": {
+        "X-Access-Token": "cw_your_full_scope_access_token",
+        "X-Mcp-Host": "cursor"
+      }
+    },
     "novamira-breeze-smart-pur": {
       "command": "npx",
       "args": ["-y", "@automattic/mcp-wordpress-remote@latest"],

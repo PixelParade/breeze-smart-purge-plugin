@@ -18,10 +18,11 @@ Mirrors user-global `~/.cursor/rules/auto-review-autocorrect.mdc` for **this rep
 
 | Blocked / risky shape | Safer retry |
 |-----------------------|-------------|
-| Shell `Get-Content` / `ConvertFrom-Json` on `~/.cursor/mcp.json` or project `.cursor/mcp.json` (*run cfg converter*) | Use **Novamira** (`novamira-breeze-smart-pur`) or **Cloudways** (`user-cloudways`) MCP tools; staging auth from `.env.deploy.local` without printing values |
+| Shell `Get-Content` / `ConvertFrom-Json` on `~/.cursor/mcp.json` or project `.cursor/mcp.json` (*run cfg converter*) | Use **Novamira** (`novamira-breeze-smart-pur`) or **Cloudways** (`cloudways-full` in project `.cursor/mcp.json`) MCP tools; staging auth from `.env.deploy.local` without printing values |
 | PowerShell `curl` (alias → `Invoke-WebRequest`, can hang) | `curl.exe -s -m 30 …` |
 | Opaque multi-step shell + delete/write | One clear, inspectable command; target hostname/IDs in the command text |
 | Staging check via shell when MCP covers it | Novamira `run-wp-cli` / `read-file`; Cloudways `app_purge_cache` on server `1305358` / app `6528457` |
+| Creds + LIVE `.htaccess` dump + mutation in one shell | MCP for stack/settings; separate read-only SSH per app (stdout only, `server_id`/`app_id`/hostname/`read-only` in text) — see global `auto-review-autocorrect.mdc` § Safe `.htaccess` |
 
 ## Policy gate → stop (do not force-approve)
 

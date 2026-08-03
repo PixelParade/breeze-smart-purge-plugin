@@ -5,11 +5,11 @@ alwaysApply: true
 
 # Cloudways MCP (Breeze Smart Purge)
 
-**MCP:** `user-cloudways` (global `~/.cursor/mcp.json`)  
+**MCP:** `cloudways-full` in **project** `.cursor/mcp.json` (FULL-scope Access Token). Not in global `~/.cursor/mcp.json`.  
 **Staging:** `breeze-smart-purge.pixelparade.dev` — server `1305358`, app `6528457`  
 **Canonical reference:** `C:\Users\kevin\Projects\wpcp-debug\docs\CLOUDWAYS-MCP.md` (discovery, PHP-FPM, API gaps — do not duplicate here)  
 **Staging access matrix:** `docs/ACCESS.md`  
-**Global rule:** user rule **Cloudways MCP tool discovery**
+**Discovery rule:** user-global `~/.cursor/rules/cloudways-mcp.mdc`
 
 ## Project-specific
 

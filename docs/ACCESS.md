@@ -22,7 +22,7 @@ Hostname must be `breeze-smart-purge.pixelparade.dev` before any staging operati
 
 **Canonical reference:** `C:\Users\kevin\Projects\wpcp-debug\docs\CLOUDWAYS-MCP.md`  
 **Rule:** `.cursor/rules/cloudways-mcp.mdc`  
-**Config:** global `~/.cursor/mcp.json` — `user-cloudways` (email + API key headers; never commit)
+**Config:** project `.cursor/mcp.json` — `cloudways-full` (FULL-scope Access Token; never commit)
 
 **Staging:** server `1305358`, app `6528457` (`breeze-smart-purge.pixelparade.dev`).
 
@@ -72,10 +72,10 @@ After SSH login as `cursor-user`, the shell home is the app tree; CI uses a rela
 | Emergency hotfix (small files) | Novamira `edit-file` for `assets/admin/*` only, then **commit + push** | Novamira for full main PHP; SCP as `master_*`; leaving plugin dir mode **744** |
 | Cache purge | Cloudways MCP `app_purge_cache` (app `6528457`) | — |
 | HTTP checks (Windows) | `curl.exe -s -m 30 https://…` | Bare `curl` in PowerShell |
-| Cloudways API / credentials | `user-cloudways` MCP tools (credentials in MCP env) | `Get-Content ~/.cursor/mcp.json` in shell when MCP already covers the task |
+| Cloudways API / credentials | `cloudways-full` MCP tools (project `.cursor/mcp.json`) | `Get-Content ~/.cursor/mcp.json` in shell when MCP already covers the task |
 | Plugin asset 403 | `chmod 755` on plugin root (CI does this post-deploy) | Assuming Cloudflare WAF — origin Apache denied traverse on **744** dir |
 
-**Agents:** Prefer MCP over shell for staging verification. Credentials live in project `.cursor/mcp.json` (Novamira) and global `~/.cursor/mcp.json` (`user-cloudways`) — MCP loads them without shell parsing.
+**Agents:** Prefer MCP over shell for staging verification. Credentials live in project `.cursor/mcp.json` (Novamira + `cloudways-full`) — MCP loads them without shell parsing.
 
 ### Staging WP-CLI (Cloudways)
 
