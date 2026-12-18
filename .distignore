@@ -2,6 +2,13 @@
 .git
 .github
 .cursor
+.claude
+.mcp.json
+.mcp.json.example
+AGENTS.md
+CLAUDE.md
+.svn-wporg
+tools
 .deploy-chunks
 .agent-tools
 agent-tools
@@ -24,3 +31,5 @@ composer.json
 composer.lock
 phpunit.xml.dist
 tests
+vendor
+node_modules

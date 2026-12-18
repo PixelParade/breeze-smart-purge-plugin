@@ -6,7 +6,7 @@ Three layers: **automated unit tests** (every push), **staging integration** (pr
 
 ## Layer 1 — PHPUnit (CI, no WordPress)
 
-Pure scanner detection lives in `includes/scanner-detection.php`. Tests run without a full WP bootstrap.
+Pure scanner detection lives in `includes/scanner-detection.php`; Edge Page Caching detection and the Breeze Cloudflare reset gate live in `includes/edge-cache.php` (`tests/EdgeCacheTest.php` uses a stand-in `Breeze_CloudFlare_Helper` with Breeze 2.6.8's dedup map). Tests run without a full WP bootstrap; `tests/bootstrap.php` defines `ABSPATH` and stubs the few WP functions used.
 
 ```powershell
 composer install

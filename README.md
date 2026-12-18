@@ -37,6 +37,41 @@ breeze-smart-purge-plugin/
 4. Publish wporg zip to SVN when the public subset is ready.
 5. See [docs/GITHUB_SETUP.md](docs/GITHUB_SETUP.md), [docs/MAINWP_ROLLOUT.md](docs/MAINWP_ROLLOUT.md), and [docs/WPORG_SUBMISSION.md](docs/WPORG_SUBMISSION.md).
 
+## Cloudflare resets and Edge Page Caching (1.1.18)
+
+Breeze resets the **whole** Cloudflare cache (`Breeze_CloudFlare_Helper::reset_all_cache()`, Cloudways microservice
+`purge-fpc-domain`) on every `breeze_clear_all_cache` and on its timed `breeze_purge_cache` cron ("Purge Cache After").
+That empties images, CSS, JS and fonts too. The microservice has no HTML-only, prefix or tag purge (checked in Breeze
+2.6.8: only `purge-fpc-domain`, `purge-fpc-sub-dir`, `purge-fpc-url`), so the choice is reset-all or nothing.
+
+[includes/edge-cache.php](includes/edge-cache.php) decides per automatic purge:
+
+| Edge Page Caching | Automatic Purge All / timed purge | Manual Purge All / Purge Cloudflare |
+|---|---|---|
+| Off | No Cloudflare reset (HTML is in Breeze disk cache + Varnish, which are still purged) | Reset |
+| On | Reset once per request; repeats within 120 s become one trailing reset (cron) | Reset |
+| Unknown | Reset (old behaviour) | Reset |
+
+- **Detection:** with Edge Page Caching on, Cloudflare edge requests carry `X-CF-EDGE` (Cloudways' Varnish VCL
+  `wordpress.vcl` pipes them past Varnish; see wpcp-debug `investigations/2026-12-18-north-american-properties-nap-1286624-oom-nap-crawl.md`).
+  `template_redirect` records the last time PHP saw the header, and the last anonymous GET that came through
+  Cloudflare (`CF-Ray`) without it, in autoloaded option `ppspb_edge_state` (each field written at most hourly).
+  Header seen in 48 h = on; only plain Cloudflare requests in 48 h = off; neither = on. Breeze itself never reads
+  this header, so the signal is Cloudways' VCL behaviour, observed on server 1286624, not a documented API.
+- **Override:** setting *Cloudflare Edge Page Caching* (Auto / On / Off), filter `ppspb_edge_page_caching_active`
+  (wins over the setting), `ppspb_edge_detection_window`, `ppspb_edge_purge_debounce_seconds`,
+  `ppspb_edge_purge_is_explicit`; action `ppspb_edge_purge_gate` reports each decision.
+- **Gate:** Breeze's request goes out by raw cURL, so `pre_http_request` cannot stop it. Instead, around
+  `breeze_clear_all_cache` and `breeze_purge_cache` (priorities `PHP_INT_MIN` / `PHP_INT_MAX`) the plugin pre-marks
+  this home URL in Breeze's private per-request dedup map `Breeze_CloudFlare_Helper::$processed_home_urls`, so
+  Breeze's own `reset_all_cache()` returns early, then removes the mark. No Breeze callback is unhooked. If a future
+  Breeze drops that map, nothing is suppressed (Breeze purges as before) and the settings screen shows a warning.
+  Multisite network/inherited purges use a different key and are not gated.
+- **Edge on, Breeze_Admin not loaded** (MainWP child / front-end requests): `ppspb_force_cloudflare_flush`
+  (priority 20) still resets Cloudflare; Breeze's dedup makes it free when Breeze already did.
+- **Recommendation:** on edge-on sites keep Breeze "Purge Cache After" long (e.g. 10080 min); each timed purge still
+  empties the edge, static files included.
+
 ## End-user documentation
 
 [readme.txt](readme.txt)

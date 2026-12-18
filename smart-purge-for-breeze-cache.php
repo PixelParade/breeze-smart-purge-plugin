@@ -2,7 +2,7 @@
 /**
  * Plugin Name: PixelParade Smart Purge for Breeze Cache
  * Description: Intelligently purges CPT archives, taxonomies, and page-builder hub pages when content changes in Breeze Cache.
- * Version: 1.1.17
+ * Version: 1.1.18
  * Author: PixelParade LLC
  * Author URI: https://pixelparade.co
  * License: GPL v2 or later
@@ -24,7 +24,7 @@ if (!defined('PPSPB_PLUGIN_DISPLAY_NAME')) {
     define('PPSPB_PLUGIN_DISPLAY_NAME', 'PixelParade Smart Purge for Breeze Cache');
 }
 if (!defined('PPSPB_VERSION')) {
-    define('PPSPB_VERSION', '1.1.17');
+    define('PPSPB_VERSION', '1.1.18');
 }
 
 /**
@@ -81,6 +81,9 @@ $ppspb_scanner_detection = __DIR__ . '/includes/scanner-detection.php';
 if (file_exists($ppspb_scanner_detection)) {
     require_once $ppspb_scanner_detection;
 }
+
+// Cloudflare Edge Page Caching detection + gate for Breeze's full Cloudflare resets.
+require_once __DIR__ . '/includes/edge-cache.php';
 
 add_action('admin_enqueue_scripts', 'ppspb_enqueue_admin_plugin_asset_styles');
 add_action('admin_enqueue_scripts', 'ppspb_enqueue_settings_assets');
@@ -465,6 +468,7 @@ function ppspb_handle_frontend_breeze_purge_links() {
 
     if (isset($_GET['breeze_purge'])) {
         check_admin_referer('breeze_purge_cache');
+        ppspb_edge_mark_explicit_purge();
         do_action('breeze_clear_all_cache');
         wp_safe_redirect(add_query_arg('breeze_post_cache', 'cleared', $redirect));
         exit;
@@ -607,12 +611,9 @@ if (defined('BREEZE_VERSION')) {
         });
     }
 
-    add_action('breeze_clear_all_cache', 'ppspb_force_cloudflare_flush');
-    function ppspb_force_cloudflare_flush() {
-        if (class_exists('Breeze_CloudFlare_Helper')) {
-            Breeze_CloudFlare_Helper::reset_all_cache();
-        }
-    }
+    // Full Cloudflare reset after a clear-all / timed purge only when Edge Page Caching
+    // holds HTML; debounced for edge-on sites. See includes/edge-cache.php.
+    ppspb_edge_register_hooks();
 
     add_filter('breeze_purge_post_cache_urls', 'ppspb_master_breeze_strategy', 10, 2);
     function ppspb_master_breeze_strategy($urls, $post_id) {
@@ -825,6 +826,15 @@ function ppspb_render_settings_page() {
                         <strong>Force Synchronous Cloudflare Purge</strong>
                     </label>
                     <p class="description" style="margin: 0 0 15px 24px;">Bypasses the default WP-Cron delay so cache purges happen instantly on "Update".</p>
+
+                    <?php $ppspb_edge_status = ppspb_edge_page_caching_status(); ?>
+                    <label for="ppspb-setting-edge-mode"><strong><?php esc_html_e('Cloudflare Edge Page Caching', 'smart-purge-for-breeze-cache'); ?></strong></label>
+                    <select id="ppspb-setting-edge-mode" name="setting_edge_mode" style="margin-left: 8px;">
+                        <option value="auto" <?php selected($ppspb_edge_status['mode'], 'auto'); ?>><?php esc_html_e('Auto-detect', 'smart-purge-for-breeze-cache'); ?></option>
+                        <option value="on" <?php selected($ppspb_edge_status['mode'], 'on'); ?>><?php esc_html_e('On (always reset Cloudflare after Purge All)', 'smart-purge-for-breeze-cache'); ?></option>
+                        <option value="off" <?php selected($ppspb_edge_status['mode'], 'off'); ?>><?php esc_html_e('Off (keep Cloudflare static cache on automatic purges)', 'smart-purge-for-breeze-cache'); ?></option>
+                    </select>
+                    <p class="description" style="margin: 4px 0 15px 0;"><?php echo esc_html(ppspb_edge_status_text($ppspb_edge_status)); ?></p>
 
                     <details class="ppspb-utility-details">
                         <summary>
@@ -1181,6 +1191,7 @@ function ppspb_ajax_save_handler() {
     $settings = [
         'force_sync'           => isset( $_POST['setting_force_sync'] ) ? 'yes' : 'no',
         'hidden_utility_types' => $hidden_utility,
+        'edge_mode'            => ppspb_edge_normalize_mode( isset( $_POST['setting_edge_mode'] ) ? sanitize_key( wp_unslash( $_POST['setting_edge_mode'] ) ) : 'auto' ),
     ];
     update_option( 'ppspb_settings', $settings );
 
@@ -1204,6 +1215,9 @@ function ppspb_plugin_uninstall() {
     delete_option('ppspb_needs_initial_scan');
     delete_option('ppspb_agency_github_token');
     delete_option('ppspb_options_migrated');
+    delete_option('ppspb_edge_state');
+    delete_option('ppspb_edge_last_purge');
+    wp_clear_scheduled_hook('ppspb_edge_trailing_purge');
     delete_transient('ppspb_scan_summary_notice');
     delete_transient('ppspb_scan_progress');
     delete_transient('ppspb_github_release');
