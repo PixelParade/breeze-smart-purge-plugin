@@ -3,7 +3,7 @@ Contributors: kevpress88
 Tags: cache, purge, breeze, cloudflare, performance
 Requires at least: 6.0
 Tested up to: 7.0
-Stable tag: 1.1.18
+Stable tag: 1.1.19
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
@@ -46,6 +46,11 @@ Breeze's default "Purge Cache After" is 1440 minutes. Each timed purge empties t
 Since 1.1.18, when Cloudways Cloudflare **Edge Page Caching** is off, Cloudflare only holds static files (images, CSS, JS, fonts), and HTML lives in Breeze's disk cache and Varnish, which are still purged. Smart Purge therefore skips Breeze's full Cloudflare reset on automatic purges. Detection: Cloudflare edge requests carry an `X-CF-EDGE` header when Edge Page Caching is on; if none was seen in 48 hours but plain Cloudflare requests were, the edge counts as off. With no evidence either way it counts as on. Force it under **Settings > Smart Purge > Cloudflare Edge Page Caching**, or with the `ppspb_edge_page_caching_active` filter. Manual "Purge All" and "Purge Cloudflare Cache" clicks always reset Cloudflare.
 
 == Changelog ==
+
+= 1.1.19 =
+
+* Edge Page Caching health: when Cloudflare Edge Page Caching is on but the site's .htaccess sends HTML with `max-age=0` and no `s-maxage` (Breeze's browser-cache block in Breeze 2.6.x), the settings screen and Site Health warn that Cloudflare is not caching HTML and show the `.htaccess` block that fixes it. The plugin never edits `.htaccess` itself.
+* **Check Cloudflare now** button: requests the home page twice through Cloudflare and reports whether HTML is cached (HIT) or bypassed.
 
 = 1.1.18 =
 

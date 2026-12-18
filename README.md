@@ -76,6 +76,25 @@ That empties images, CSS, JS and fonts too. The microservice has no HTML-only, p
 - **Recommendation:** on edge-on sites keep Breeze "Purge Cache After" long (e.g. 10080 min); each timed purge still
   empties the edge, static files included.
 
+## Edge on but HTML not cached: s-maxage warning (1.1.19)
+
+[includes/edge-headers.php](includes/edge-headers.php). Breeze's "Browser Cache" `.htaccess` block sets
+`ExpiresByType text/html "access plus 0 seconds"` (mod_expires, so `Cache-Control: max-age=0`). Breeze 2.6.x no longer
+adds `s-maxage`, so on Edge-Page-Caching sites Cloudflare BYPASSes every HTML page (found on XLC, CFC, KPM, Altix
+2026-12-18). Fleet scan the same day: HTML with **no** Cache-Control and HTML with `max-age=0, s-maxage=N` both HIT;
+only `max-age=0` without `s-maxage` bypasses.
+
+- The header is Apache's, so PHP `headers_list()` cannot see it. The plugin reads the site's `.htaccess`: an active
+  HTML max-age=0 rule (ExpiresByType text/html 0 s, or `Header set Cache-Control` with max-age=0/no-cache/no-store/
+  private) and no active `s-maxage=N` (N > 0) anywhere = at risk.
+- Warns only when edge is confirmed on (header seen, or forced) and Breeze's Cloudflare integration is active.
+  Settings screen (with the fix block) and Site Health (critical).
+- **Check Cloudflare now** (admin-post `ppspb_edge_live_check`): two `wp_remote_get` calls to the home page through
+  Cloudflare; verdict caching / bypass / challenged / no_cloudflare / inconclusive, kept a day in transient
+  `ppspb_edge_live_check`. A live "caching" result overrides the file reading.
+- Fix (outside Breeze's markers): `# BEGIN PP edge s-maxage` / `<IfModule mod_headers.c>` /
+  `Header append Cache-Control "s-maxage=86400"` / `</IfModule>` / `# END PP edge s-maxage`. Shown, never written.
+
 ## Breeze lifetime advice and scan hygiene (1.1.18)
 
 - [includes/breeze-lifetime.php](includes/breeze-lifetime.php): when Breeze `breeze-b-ttl` is 1-1440 minutes, the

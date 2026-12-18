@@ -2,7 +2,7 @@
 /**
  * Plugin Name: PixelParade Smart Purge for Breeze Cache
  * Description: Intelligently purges CPT archives, taxonomies, and page-builder hub pages when content changes in Breeze Cache.
- * Version: 1.1.18
+ * Version: 1.1.19
  * Author: PixelParade LLC
  * Author URI: https://pixelparade.co
  * License: GPL v2 or later
@@ -24,7 +24,7 @@ if (!defined('PPSPB_PLUGIN_DISPLAY_NAME')) {
     define('PPSPB_PLUGIN_DISPLAY_NAME', 'PixelParade Smart Purge for Breeze Cache');
 }
 if (!defined('PPSPB_VERSION')) {
-    define('PPSPB_VERSION', '1.1.18');
+    define('PPSPB_VERSION', '1.1.19');
 }
 
 /**
@@ -87,6 +87,9 @@ require_once __DIR__ . '/includes/edge-cache.php';
 
 // Breeze "Purge Cache After" advice (notice, Site Health, one-click 7 days; never automatic).
 require_once __DIR__ . '/includes/breeze-lifetime.php';
+
+// Edge on but HTML sent with max-age=0 and no s-maxage: Cloudflare bypasses every page (warning only).
+require_once __DIR__ . '/includes/edge-headers.php';
 
 add_action('admin_enqueue_scripts', 'ppspb_enqueue_admin_plugin_asset_styles');
 add_action('admin_enqueue_scripts', 'ppspb_enqueue_settings_assets');
@@ -618,6 +621,7 @@ if (defined('BREEZE_VERSION')) {
     // holds HTML; debounced for edge-on sites. See includes/edge-cache.php.
     ppspb_edge_register_hooks();
     ppspb_breeze_lifetime_register_hooks();
+    ppspb_edge_header_register_hooks();
 
     add_filter('breeze_purge_post_cache_urls', 'ppspb_master_breeze_strategy', 10, 2);
     function ppspb_master_breeze_strategy($urls, $post_id) {
@@ -840,6 +844,7 @@ function ppspb_render_settings_page() {
                         <option value="off" <?php selected($ppspb_edge_status['mode'], 'off'); ?>><?php esc_html_e('Off (keep Cloudflare static cache on automatic purges)', 'smart-purge-for-breeze-cache'); ?></option>
                     </select>
                     <p class="description" style="margin: 4px 0 15px 0;"><?php echo esc_html(ppspb_edge_status_text($ppspb_edge_status)); ?></p>
+                    <?php echo ppspb_edge_header_health_html(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built with esc_* in includes/edge-headers.php. ?>
 
                     <details class="ppspb-utility-details">
                         <summary>
@@ -1273,6 +1278,7 @@ function ppspb_plugin_uninstall() {
     delete_option('ppspb_options_migrated');
     delete_option('ppspb_edge_state');
     delete_option('ppspb_last_scan');
+    delete_transient('ppspb_edge_live_check');
     delete_option('ppspb_edge_last_purge');
     wp_clear_scheduled_hook('ppspb_edge_trailing_purge');
     delete_transient('ppspb_scan_summary_notice');

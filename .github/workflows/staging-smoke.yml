@@ -97,6 +97,7 @@ jobs:
             echo "gate supported: ", ppspb_breeze_cf_gate_supported() ? "yes" : "no", "\n";
             echo "breeze: ", defined("BREEZE_VERSION") ? BREEZE_VERSION : "inactive", "\n";
             echo "text: ", ppspb_edge_status_text($s), "\n";
+            echo "htaccess: ", wp_json_encode(ppspb_htaccess_rules_on_site()), " | header health: ", wp_json_encode(ppspb_edge_header_health()), "\n";
           ' 2>&1
 
           echo "== front end renders without fatal (WP-CLI, no HTTP)"
