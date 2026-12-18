@@ -27,7 +27,7 @@ Derived from the official [Breeze Cache](https://wordpress.org/plugins/breeze/) 
 | `banner-772x250.png` | 772 × 250 |
 | `banner-1544x500.png` | 1544 × 500 |
 
-Regenerate icons with `py scripts/build-padded-icons.py` (transparent canvas, artwork cover-scaled to fill the square).
+Sources are vector: `source/icon.svg` and `source/banner.svg`. Regenerate every PNG (wporg and agency `assets/icon-*.png`) with `bash scripts/render-wporg-assets.sh`, which renders each size natively with headless Chrome so nothing is stretched. (Dec 2026: replaced raster art whose icon was squeezed to 65% width and whose banner was stretched sideways; the old `build-padded-icons.py` cover-scaled that art and is removed.)
 
 This is an **unofficial add-on** — not Cloudways branding. Do not reuse Breeze assets verbatim on the directory page; use only the files in this folder.
 

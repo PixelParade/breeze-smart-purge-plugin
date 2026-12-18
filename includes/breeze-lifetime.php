@@ -164,7 +164,7 @@ function ppspb_breeze_lifetime_notice_html() {
 	$html .= '<div class="notice notice-warning"><p><strong>'
 		. esc_html(sprintf(/* translators: %d: minutes */ __('Breeze purges the whole page cache every %d minutes.', 'smart-purge-for-breeze-cache'), $minutes))
 		. '</strong> '
-		. esc_html__('Each timed purge empties the Breeze disk cache and Varnish, so every page is cold until someone visits it again, and each cold page costs a full WordPress build. Smart Purge already clears the edited page and its hub pages on every save, so a 7-day lifetime (10080 minutes) is recommended.', 'smart-purge-for-breeze-cache')
+		. esc_html__('Each timed purge empties the Breeze disk cache and Varnish, so every page is cold until someone visits it again, and each cold page costs a full WordPress build. Smart Purge already clears the edited page and its hub pages on every save, so a 7-day lifetime (10080 minutes) is recommended. Keep a shorter one if pages show content that changes without a post save, such as upcoming-event lists, external feeds or live availability.', 'smart-purge-for-breeze-cache')
 		. '</p>';
 
 	if (ppspb_breeze_lifetime_can_set()) {
@@ -229,7 +229,7 @@ function ppspb_breeze_lifetime_site_health_result() {
 			'color' => 'blue',
 		),
 		'description' => '<p>' . esc_html($short
-			? sprintf(/* translators: %d: minutes */ __('Breeze "Purge Cache After" is %d minutes, so every page goes cold at least daily. With Smart Purge clearing edited pages and their hub pages, 7 days (10080 minutes) is recommended.', 'smart-purge-for-breeze-cache'), $minutes)
+			? sprintf(/* translators: %d: minutes */ __('Breeze "Purge Cache After" is %d minutes, so every page goes cold at least daily. With Smart Purge clearing edited pages and their hub pages, 7 days (10080 minutes) is recommended, unless pages show content that changes without a post save (event lists, external feeds, live availability).', 'smart-purge-for-breeze-cache'), $minutes)
 			: __('Pages stay cached between edits instead of being wiped every day.', 'smart-purge-for-breeze-cache')) . '</p>',
 		'actions'     => $short
 			? '<p><a href="' . esc_url(admin_url('options-general.php?page=' . PPSPB_PLUGIN_SLUG)) . '">' . esc_html__('Review in Smart Purge settings', 'smart-purge-for-breeze-cache') . '</a></p>'

@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1544 500" width="1544" height="500">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1A9FDB"/>
+      <stop offset="0.65" stop-color="#6CCDEE"/>
+      <stop offset="1" stop-color="#A9E4F5"/>
+    </linearGradient>
+    <linearGradient id="m1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8FC9D9"/><stop offset="1" stop-color="#73B3C8"/></linearGradient>
+    <linearGradient id="m2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5E9FB6"/><stop offset="1" stop-color="#4A8AA3"/></linearGradient>
+    <linearGradient id="m3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2F7491"/><stop offset="1" stop-color="#1F5C78"/></linearGradient>
+    <filter id="ts" x="-25%" y="-25%" width="150%" height="150%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#0A4A73" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+  <rect width="1544" height="500" fill="url(#sky)"/>
+  <!-- breeze streaks -->
+  <g stroke="#fff" stroke-linecap="round" fill="none" opacity="0.45">
+    <path d="M60 70 H420" stroke-width="6"/>
+    <path d="M140 100 H330" stroke-width="4"/>
+    <path d="M1040 60 H1480" stroke-width="5"/>
+    <path d="M700 40 H940" stroke-width="4"/>
+  </g>
+  <!-- landscape -->
+  <path d="M0 370 L180 330 L360 352 L560 318 L760 350 L960 322 L1180 346 L1380 316 L1544 338 V500 H0 Z" fill="url(#m1)"/>
+  <path d="M0 410 L220 376 L420 400 L640 368 L860 398 L1080 372 L1300 396 L1544 370 V500 H0 Z" fill="url(#m2)"/>
+  <path d="M0 450 L260 420 L520 444 L780 418 L1040 442 L1300 420 L1544 438 V500 H0 Z" fill="url(#m3)"/>
+  <!-- title -->
+  <g filter="url(#ts)" fill="#fff" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif">
+    <text x="90" y="232" font-size="112" font-weight="800" letter-spacing="6">SMART PURGE</text>
+    <text x="96" y="296" font-size="46" font-weight="600" letter-spacing="1" opacity="0.95">for Breeze Cache</text>
+  </g>
+  <!-- refresh arrows (true circle, heads follow the arc tangent) -->
+  <defs>
+    <marker id="head" viewBox="0 0 10 10" refX="3" refY="5" markerWidth="2.6" markerHeight="2.6" orient="auto">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#fff"/>
+    </marker>
+  </defs>
+  <g transform="translate(1250 205)" filter="url(#ts)" fill="none" stroke="#fff" stroke-width="30" stroke-linecap="round">
+    <path d="M-117 -16 A118 118 0 0 1 84 -83" marker-end="url(#head)"/>
+    <path d="M117 16 A118 118 0 0 1 -84 83" marker-end="url(#head)"/>
+  </g>
+</svg>

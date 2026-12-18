@@ -33,3 +33,5 @@ phpunit.xml.dist
 tests
 vendor
 node_modules
+assets/wporg/reference
+assets/wporg/source
