@@ -59,7 +59,9 @@ That empties images, CSS, JS and fonts too. The microservice has no HTML-only, p
   Header seen in 48 h = on; only plain Cloudflare requests in 48 h = off; neither = on. Breeze itself never reads
   this header; the signal is Cloudways' VCL behaviour. **Confirmed in production 2026-12-18** on
   server 1286624: through Cloudflare, 11 Edge-Page-Caching-on sites showed `HTTP_X_CF_EDGE` + `HTTP_CF_RAY`; the
-  edge-off site (naproperties.com) showed only `HTTP_CF_RAY`; a direct origin request showed neither.
+  edge-off site (naproperties.com) showed only `HTTP_CF_RAY`; a direct origin request showed neither. Later the
+  same day, 46 live sites matched: every edge-on site edge=1 cf=1, every edge-off site (NAP, TST, Buckeye RV) edge=0
+  cf=1 (wpcp-debug `investigations/2026-12-18-1286624-edge-cache-audit.md`).
 - **Override:** setting *Cloudflare Edge Page Caching* (Auto / On / Off), filter `ppspb_edge_page_caching_active`
   (wins over the setting), `ppspb_edge_detection_window`, `ppspb_edge_purge_debounce_seconds`,
   `ppspb_edge_purge_is_explicit`; action `ppspb_edge_purge_gate` reports each decision.
