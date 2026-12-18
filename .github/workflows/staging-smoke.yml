@@ -1,0 +1,114 @@
+name: Staging smoke
+
+# Read-only agency smoke on breeze-smart-purge.pixelparade.dev over SSH + WP-CLI.
+# The site sits behind HTTP basic auth, so browser/curl checks cannot reach it; this
+# job checks the same things from the server side. Run: gh workflow run staging-smoke.yml
+
+on:
+  workflow_dispatch:
+    inputs:
+      expected_version:
+        description: 'Expected Smart Purge version (blank = version in this commit)'
+        required: false
+        default: ''
+
+env:
+  WP_PATH: public_html
+  PLUGIN_SLUG: smart-purge-for-breeze-cache
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install sshpass
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq sshpass
+
+      - name: Expected version
+        id: ver
+        run: |
+          V="${{ github.event.inputs.expected_version }}"
+          if [ -z "$V" ]; then
+            V=$(grep -m1 -E '^\s*\*\s*Version:' smart-purge-for-breeze-cache.php | sed -E 's/.*Version:\s*//' | tr -d '\r ')
+          fi
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "Expected version: $V"
+
+      - name: Smoke over SSH (read-only)
+        env:
+          SSHPASS: ${{ secrets.STAGING_SSH_PASSWORD }}
+          EXPECTED: ${{ steps.ver.outputs.version }}
+        run: |
+          cat > smoke.sh <<'REMOTE'
+          set -u
+          fail=0
+          cd "$WP_PATH" || exit 1
+          P="wp-content/plugins/$PLUGIN_SLUG"
+          echo "== host: $(wp option get home 2>/dev/null)"
+          case "$(wp option get home 2>/dev/null)" in
+            *breeze-smart-purge.pixelparade.dev*) ;;
+            *) echo "FAIL wrong site"; exit 1 ;;
+          esac
+
+          echo "== plugins"
+          wp plugin list --fields=name,status,version 2>/dev/null | grep -i -E 'purge|breeze'
+          got=$(wp plugin get "$PLUGIN_SLUG" --field=version 2>/dev/null)
+          st=$(wp plugin get "$PLUGIN_SLUG" --field=status 2>/dev/null)
+          [ "$got" = "$EXPECTED" ] && echo "PASS version $got" || { echo "FAIL version '$got' != '$EXPECTED'"; fail=1; }
+          [ "$st" = "active" ] && echo "PASS active" || { echo "FAIL status $st"; fail=1; }
+
+          echo "== folders"
+          ls -d wp-content/plugins/*purge* 2>/dev/null
+          n=$(ls -d wp-content/plugins/smart-purge-for-breeze-cache* wp-content/plugins/breeze-smart-purge* 2>/dev/null | wc -l)
+          [ "$n" = "1" ] && echo "PASS one plugin folder" || { echo "FAIL $n plugin folders"; fail=1; }
+
+          echo "== permissions (assets 403 if dir is not 755)"
+          stat -c '%a %n' "$P" "$P/assets" "$P/assets/admin" "$P/assets/admin/settings.js" "$P/assets/admin/settings.css" "$P/includes/edge-cache.php"
+          [ "$(stat -c %a "$P")" = "755" ] && echo "PASS plugin dir 755" || { echo "FAIL plugin dir mode"; fail=1; }
+          for f in assets/admin/settings.js assets/admin/settings.css includes/edge-cache.php; do
+            [ -r "$P/$f" ] && [ "$(stat -c %a "$P/$f" | cut -c2)" -ge 4 ] && echo "PASS readable $f" || { echo "FAIL $f"; fail=1; }
+          done
+
+          echo "== settings screen render (as an administrator)"
+          out=$(wp eval '
+            $admins = get_users(array("role" => "administrator", "number" => 1, "fields" => "ID"));
+            wp_set_current_user((int) $admins[0]);
+            require_once ABSPATH . "wp-admin/includes/template.php";
+            ob_start();
+            ppspb_render_settings_page();
+            $html = ob_get_clean();
+            echo strlen($html), "|", (false !== strpos($html, "ppspb-setting-edge-mode") ? "edge-ui" : "no-edge-ui"), "|", (false !== strpos($html, "Run Smart Scan") ? "scan-ui" : "no-scan-ui");
+          ' 2>&1)
+          echo "$out"
+          echo "$out" | grep -q "edge-ui|scan-ui" && echo "PASS settings render" || { echo "FAIL settings render"; fail=1; }
+
+          echo "== edge gate status"
+          wp eval '
+            $s = ppspb_edge_page_caching_status();
+            echo "status: ", wp_json_encode($s), "\n";
+            echo "gate supported: ", ppspb_breeze_cf_gate_supported() ? "yes" : "no", "\n";
+            echo "breeze: ", defined("BREEZE_VERSION") ? BREEZE_VERSION : "inactive", "\n";
+            echo "text: ", ppspb_edge_status_text($s), "\n";
+          ' 2>&1
+
+          echo "== front end renders without fatal (WP-CLI, no HTTP)"
+          fe=$(wp eval '$_SERVER["REQUEST_URI"] = "/"; ob_start(); wp(); require ABSPATH . WPINC . "/template-loader.php"; $h = ob_get_clean(); echo strlen($h), (false !== stripos($h, "</html>") ? "|html" : "|nohtml");' 2>&1 | tail -1)
+          echo "$fe"
+          echo "$fe" | grep -q "|html" && echo "PASS homepage render" || { echo "WARN homepage render ($fe)"; }
+
+          echo "== recent PHP fatals"
+          for f in wp-content/debug.log ../logs/*error*.log; do
+            [ -f "$f" ] || continue
+            echo "-- $f"; tail -n 400 "$f" | grep -i -E "fatal|smart-purge|edge-cache" | tail -n 10
+          done
+
+          echo "== result: $([ $fail = 0 ] && echo PASS || echo FAIL)"
+          exit $fail
+          REMOTE
+          sshpass -e ssh -o StrictHostKeyChecking=no \
+            "${{ secrets.STAGING_SSH_USER }}@${{ secrets.STAGING_SSH_HOST }}" \
+            "WP_PATH='${WP_PATH}' PLUGIN_SLUG='${PLUGIN_SLUG}' EXPECTED='${EXPECTED}' bash -s" < smoke.sh
