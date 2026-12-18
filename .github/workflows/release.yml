@@ -8,7 +8,8 @@ on:
 env:
   PLUGIN_SLUG: smart-purge-for-breeze-cache
   AGENCY_ZIP: smart-purge-for-breeze-cache.zip
-  WPORG_ZIP: smart-purge-for-breeze-cache-wporg.zip
+  # Built by scripts/build-plugin-zips.sh, which also writes the legacy alias smart-purge-for-breeze-cache-wporg.zip.
+  WPORG_ZIP: pixelparade-smart-purge-for-breeze-cache-wporg.zip
 
 jobs:
   release:

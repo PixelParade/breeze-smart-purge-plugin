@@ -53,7 +53,9 @@ bash scripts/apply-wporg-transform.sh "${BUILD_ROOT}/wporg"
   cd "${BUILD_ROOT}/wporg"
   zip -r "../../${WPORG_ZIP}" "${WPORG_APPROVED_SLUG}"
 )
-cp -f "${WPORG_ZIP}" "${WPORG_LEGACY_ZIP}"
+if [[ "${WPORG_ZIP}" != "${WPORG_LEGACY_ZIP}" ]]; then
+  cp -f "${WPORG_ZIP}" "${WPORG_LEGACY_ZIP}"
+fi
 
 echo "Done."
 echo "  Agency (MainWP / GitHub Releases):       ${AGENCY_ZIP}"
