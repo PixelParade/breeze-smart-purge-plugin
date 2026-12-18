@@ -53,7 +53,7 @@ Since 1.1.18, when Cloudways Cloudflare **Edge Page Caching** is off, Cloudflare
 * Edge Page Caching detection from the `X-CF-EDGE` request header (48-hour window, one autoloaded option written at most hourly); override with the new **Cloudflare Edge Page Caching** setting or the `ppspb_edge_page_caching_active` filter.
 * Edge on: still resets Cloudflare after a Purge All, once per request; further automatic resets within 2 minutes are merged into one trailing reset (`ppspb_edge_purge_debounce_seconds`).
 * Breeze lifetime advice: when Breeze "Purge Cache After" is one day or less, the settings screen and Site Health recommend 7 days, with a **Set to 7 days** button (updates Breeze's lifetime and Varnish lifetime, rewrites Breeze's config, and moves the next timed purge 7 days out; nothing is purged). Never changed automatically.
-* Smart Scan maps only published, public, indexable pages: password-protected pages and pages marked noindex (Yoast, Rank Math, SEOPress, The SEO Framework, AIOSEO legacy) are skipped and listed in the scan log.
+* Smart Scan skips password-protected pages and flags pages marked noindex (Yoast, Rank Math, SEOPress, The SEO Framework, AIOSEO legacy) as [NOINDEX] in the scan log. Noindex pages are still purged, since visitors can see them; move true copies to Ignored URLs.
 * Settings screen shows the last Smart Scan date and suggests a rescan after 90 days (no automatic rescan).
 * Settings screen says plainly when Cloudflare is not detected (nothing to gate).
 * Unit tests now load the include files (tests bootstrap defines `ABSPATH`).

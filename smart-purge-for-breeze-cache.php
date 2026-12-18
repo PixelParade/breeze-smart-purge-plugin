@@ -1045,7 +1045,8 @@ function ppspb_execute_auto_scanner( $settings, $progress_callback = null ) {
     foreach ($pages as $page) {
         $page_index++;
 
-        // Map only published, public, indexable pages (no drafts, password pages or noindex copies).
+        // Map only published pages without a password. Noindex pages are mapped (visitors still see them) but
+        // flagged in the log so true copies can be moved to Ignored URLs.
         $seo_meta = array();
         foreach (array_keys(ppspb_scan_noindex_meta_keys()) as $meta_key) {
             $seo_meta[$meta_key] = get_post_meta($page->ID, $meta_key, true);
@@ -1056,11 +1057,11 @@ function ppspb_execute_auto_scanner( $settings, $progress_callback = null ) {
                 array(
                     'status'   => $page->post_status,
                     'password' => $page->post_password,
-                    'meta'     => $seo_meta,
                 )
             ),
             $page
         );
+        $page_flags = ppspb_scan_page_flags(array('meta' => $seo_meta));
         if ('' !== $skip_reason) {
             $skipped++;
             $log_output .= "[SKIPPED] $skip_reason " . wp_parse_url(get_permalink($page->ID), PHP_URL_PATH) . " \n";
@@ -1106,7 +1107,8 @@ function ppspb_execute_auto_scanner( $settings, $progress_callback = null ) {
                     $scanned_map[$pt][] = $page_path;
                     
                     $b_names = implode(' & ', array_unique($found_builders));
-                    $log_output .= "[DETECTED] $b_names mapped '$pt' to $page_path \n";
+                    $flag_text   = empty($page_flags) ? '' : ' [' . implode('][', $page_flags) . ' - check it is not a copy; add to Ignored URLs if so]';
+                    $log_output .= "[DETECTED] $b_names mapped '$pt' to $page_path$flag_text \n";
                     $relations_found++;
 
                     if ( is_callable( $progress_callback ) ) {
@@ -1142,7 +1144,7 @@ function ppspb_execute_auto_scanner( $settings, $progress_callback = null ) {
     $log_output .= "----------------------------------------\n";
     $log_output .= "Scan Complete. Found $relations_found automatic URL mapping(s).\n";
     if ($skipped > 0) {
-        $log_output .= "Skipped $skipped page(s) that are password-protected or noindex.\n";
+        $log_output .= "Skipped $skipped password-protected page(s).\n";
     }
     
     update_option('ppspb_scanned_map', $scanned_map, false);

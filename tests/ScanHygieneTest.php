@@ -26,10 +26,12 @@ class ScanHygieneTest extends TestCase {
 		$this->assertSame('not_published', ppspb_scan_page_skip_reason(array('status' => 'draft')));
 		$this->assertSame('not_published', ppspb_scan_page_skip_reason(array('status' => 'private')));
 		$this->assertSame('password', ppspb_scan_page_skip_reason(array('status' => 'publish', 'password' => 'x')));
-		$this->assertSame(
-			'noindex',
-			ppspb_scan_page_skip_reason(array('status' => 'publish', 'meta' => array('_seopress_robots_index' => 'yes')))
-		);
+		// Noindex pages are still mapped (visitors see them); they are only flagged.
+		$noindex = array('status' => 'publish', 'meta' => array('_seopress_robots_index' => 'yes'));
+		$this->assertSame('', ppspb_scan_page_skip_reason($noindex));
+		$this->assertSame(array('NOINDEX'), ppspb_scan_page_flags($noindex));
+		$this->assertSame(array(), ppspb_scan_page_flags(array('meta' => array('_seopress_robots_index' => ''))));
+		$this->assertSame(array(), ppspb_scan_page_flags(array()));
 	}
 
 	public function test_last_scan_time_prefers_stored_value_then_log() {

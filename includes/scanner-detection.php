@@ -163,11 +163,12 @@ function ppspb_scan_meta_is_noindex(array $meta) {
 /**
  * Why a page should not be mapped as a hub page ('' = map it).
  *
- * Only pages that are published, public (no password) and indexable are mapped, so duplicates, drafts and
- * noindex copies (e.g. "/about-copy/") do not get purged on every save.
+ * Only published pages without a password are mapped. Noindex pages ARE still mapped: visitors can still see them,
+ * and skipping them would leave them stale, which is what this plugin exists to prevent. The scanner flags them in
+ * its log instead (see ppspb_scan_page_flags()), so true copies can be moved to Ignored URLs.
  *
- * @param array $page status, password, meta (see ppspb_scan_meta_is_noindex()).
- * @return string ''|not_published|password|noindex
+ * @param array $page status, password.
+ * @return string ''|not_published|password
  */
 function ppspb_scan_page_skip_reason(array $page) {
 	if (!isset($page['status']) || 'publish' !== $page['status']) {
@@ -176,10 +177,21 @@ function ppspb_scan_page_skip_reason(array $page) {
 	if (!empty($page['password'])) {
 		return 'password';
 	}
-	if (!empty($page['meta']) && is_array($page['meta']) && ppspb_scan_meta_is_noindex($page['meta'])) {
-		return 'noindex';
-	}
 	return '';
+}
+
+/**
+ * Warnings for a mapped page, shown in the scan log.
+ *
+ * @param array $page meta (see ppspb_scan_meta_is_noindex()).
+ * @return string[] e.g. array( 'NOINDEX' ).
+ */
+function ppspb_scan_page_flags(array $page) {
+	$flags = array();
+	if (!empty($page['meta']) && is_array($page['meta']) && ppspb_scan_meta_is_noindex($page['meta'])) {
+		$flags[] = 'NOINDEX';
+	}
+	return $flags;
 }
 
 /**
