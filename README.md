@@ -57,7 +57,7 @@ That empties images, CSS, JS and fonts too. The microservice has no HTML-only, p
   `template_redirect` records the last time PHP saw the header, and the last anonymous GET that came through
   Cloudflare (`CF-Ray`) without it, in autoloaded option `ppspb_edge_state` (each field written at most hourly).
   Header seen in 48 h = on; only plain Cloudflare requests in 48 h = off; neither = on. Breeze itself never reads
-  this header; the signal is Cloudways' VCL behaviour. **Confirmed in production 2026-12-18 ~3:05 PM ET** on
+  this header; the signal is Cloudways' VCL behaviour. **Confirmed in production 2026-12-18** on
   server 1286624: through Cloudflare, 11 Edge-Page-Caching-on sites showed `HTTP_X_CF_EDGE` + `HTTP_CF_RAY`; the
   edge-off site (naproperties.com) showed only `HTTP_CF_RAY`; a direct origin request showed neither.
 - **Override:** setting *Cloudflare Edge Page Caching* (Auto / On / Off), filter `ppspb_edge_page_caching_active`
