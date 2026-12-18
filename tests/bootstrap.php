@@ -125,3 +125,23 @@ if (!function_exists('wp_doing_cron')) {
 		return false;
 	}
 }
+
+if (!function_exists('wp_schedule_event')) {
+	function wp_schedule_event($timestamp, $recurrence, $hook) {
+		$GLOBALS['ppspb_test']['scheduled'][$hook]  = (int) $timestamp;
+		$GLOBALS['ppspb_test']['recurrence'][$hook] = $recurrence;
+		return true;
+	}
+}
+
+if (!function_exists('is_multisite')) {
+	function is_multisite() {
+		return false;
+	}
+}
+
+if (!function_exists('current_user_can')) {
+	function current_user_can($capability) {
+		return 'manage_options' === $capability;
+	}
+}

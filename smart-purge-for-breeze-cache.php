@@ -85,6 +85,9 @@ if (file_exists($ppspb_scanner_detection)) {
 // Cloudflare Edge Page Caching detection + gate for Breeze's full Cloudflare resets.
 require_once __DIR__ . '/includes/edge-cache.php';
 
+// Breeze "Purge Cache After" advice (notice, Site Health, one-click 7 days; never automatic).
+require_once __DIR__ . '/includes/breeze-lifetime.php';
+
 add_action('admin_enqueue_scripts', 'ppspb_enqueue_admin_plugin_asset_styles');
 add_action('admin_enqueue_scripts', 'ppspb_enqueue_settings_assets');
 
@@ -614,6 +617,7 @@ if (defined('BREEZE_VERSION')) {
     // Full Cloudflare reset after a clear-all / timed purge only when Edge Page Caching
     // holds HTML; debounced for edge-on sites. See includes/edge-cache.php.
     ppspb_edge_register_hooks();
+    ppspb_breeze_lifetime_register_hooks();
 
     add_filter('breeze_purge_post_cache_urls', 'ppspb_master_breeze_strategy', 10, 2);
     function ppspb_master_breeze_strategy($urls, $post_id) {
@@ -803,6 +807,7 @@ function ppspb_render_settings_page() {
         <?php if ('updates' === $active_tab && $is_agency_build) : ?>
             <?php do_action('ppspb_agency_settings_panel'); ?>
         <?php else : ?>
+        <?php echo ppspb_breeze_lifetime_notice_html(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built with esc_* in includes/breeze-lifetime.php. ?>
         <details class="ppspb-intro-details">
             <summary>
                 <span class="ppspb-intro-summary-title"><?php esc_html_e('What does Smart Purge do?', 'smart-purge-for-breeze-cache'); ?></span>
@@ -861,6 +866,27 @@ function ppspb_render_settings_page() {
                         </div>
                     </details>
                     
+                    <?php
+                    $ppspb_last_scan = ppspb_scan_last_time(get_option('ppspb_last_scan', 0), $scan_log);
+                    ?>
+                    <p class="description" style="margin: 15px 0 0 0;">
+                        <?php
+                        if ($ppspb_last_scan > 0) {
+                            echo esc_html(sprintf(
+                                /* translators: 1: date, 2: time span */
+                                __('Last Smart Scan: %1$s (%2$s ago).', 'smart-purge-for-breeze-cache'),
+                                wp_date(get_option('date_format'), $ppspb_last_scan),
+                                human_time_diff($ppspb_last_scan, time())
+                            ));
+                        } else {
+                            esc_html_e('Last Smart Scan: unknown.', 'smart-purge-for-breeze-cache');
+                        }
+                        if (ppspb_scan_is_stale($ppspb_last_scan, time())) {
+                            echo ' <strong>' . esc_html__('Pages may have changed since; consider running a new scan to refresh the hub page map.', 'smart-purge-for-breeze-cache') . '</strong>';
+                        }
+                        ?>
+                    </p>
+
                     <div style="display: flex; gap: 10px; margin-top: 20px;">
                         <button type="button" id="ppspb-btn-scan" class="button button-secondary">Run Smart Scan</button>
                         <button type="button" class="button button-primary ppspb-btn-save">Save All Changes</button>
@@ -1015,8 +1041,32 @@ function ppspb_execute_auto_scanner( $settings, $progress_callback = null ) {
     }
 
     $page_index = 0;
+    $skipped    = 0;
     foreach ($pages as $page) {
         $page_index++;
+
+        // Map only published, public, indexable pages (no drafts, password pages or noindex copies).
+        $seo_meta = array();
+        foreach (array_keys(ppspb_scan_noindex_meta_keys()) as $meta_key) {
+            $seo_meta[$meta_key] = get_post_meta($page->ID, $meta_key, true);
+        }
+        $skip_reason = (string) apply_filters(
+            'ppspb_scan_page_skip_reason',
+            ppspb_scan_page_skip_reason(
+                array(
+                    'status'   => $page->post_status,
+                    'password' => $page->post_password,
+                    'meta'     => $seo_meta,
+                )
+            ),
+            $page
+        );
+        if ('' !== $skip_reason) {
+            $skipped++;
+            $log_output .= "[SKIPPED] $skip_reason " . wp_parse_url(get_permalink($page->ID), PHP_URL_PATH) . " \n";
+            continue;
+        }
+
         $content = $page->post_content;
         
         $page_path = wp_parse_url(get_permalink($page->ID), PHP_URL_PATH);
@@ -1091,8 +1141,12 @@ function ppspb_execute_auto_scanner( $settings, $progress_callback = null ) {
 
     $log_output .= "----------------------------------------\n";
     $log_output .= "Scan Complete. Found $relations_found automatic URL mapping(s).\n";
+    if ($skipped > 0) {
+        $log_output .= "Skipped $skipped page(s) that are password-protected or noindex.\n";
+    }
     
     update_option('ppspb_scanned_map', $scanned_map, false);
+    update_option('ppspb_last_scan', time(), false);
     return $log_output;
 }
 
@@ -1216,6 +1270,7 @@ function ppspb_plugin_uninstall() {
     delete_option('ppspb_agency_github_token');
     delete_option('ppspb_options_migrated');
     delete_option('ppspb_edge_state');
+    delete_option('ppspb_last_scan');
     delete_option('ppspb_edge_last_purge');
     wp_clear_scheduled_hook('ppspb_edge_trailing_purge');
     delete_transient('ppspb_scan_summary_notice');

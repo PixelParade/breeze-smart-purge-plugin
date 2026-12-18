@@ -39,6 +39,9 @@ No. This is an add-on for [Breeze Cache](https://wordpress.org/plugins/breeze/).
 = Which page builders does the Auto-Scanner detect? =
 Native Gutenberg blocks, Elementor, Bricks Builder, Beaver Builder, Oxygen (JSON meta), WPBakery, and Divi (shortcode grids). Other builders can use manual URL mappings in the settings screen.
 
+= Why does Smart Purge suggest a 7-day Breeze lifetime? =
+Breeze's default "Purge Cache After" is 1440 minutes. Each timed purge empties the whole page cache, so every page is cold until it is visited again, and a cold page needs a full WordPress build. Smart Purge already clears the edited page and its hub pages on every save, so a longer lifetime keeps pages fast without serving stale content. The plugin only recommends it; click **Set to 7 days** on its settings screen to apply it.
+
 = Why did Cloudflare stop being purged after plugin updates? =
 Since 1.1.18, when Cloudways Cloudflare **Edge Page Caching** is off, Cloudflare only holds static files (images, CSS, JS, fonts), and HTML lives in Breeze's disk cache and Varnish, which are still purged. Smart Purge therefore skips Breeze's full Cloudflare reset on automatic purges. Detection: Cloudflare edge requests carry an `X-CF-EDGE` header when Edge Page Caching is on; if none was seen in 48 hours but plain Cloudflare requests were, the edge counts as off. With no evidence either way it counts as on. Force it under **Settings > Smart Purge > Cloudflare Edge Page Caching**, or with the `ppspb_edge_page_caching_active` filter. Manual "Purge All" and "Purge Cloudflare Cache" clicks always reset Cloudflare.
 
@@ -49,6 +52,10 @@ Since 1.1.18, when Cloudways Cloudflare **Edge Page Caching** is off, Cloudflare
 * Cloudflare: Breeze's automatic Purge All (plugin-update batches, settings saves) and its timed "Purge Cache After" purge no longer reset the whole Cloudflare cache when Cloudways Edge Page Caching is off. Breeze disk cache and Varnish are still purged.
 * Edge Page Caching detection from the `X-CF-EDGE` request header (48-hour window, one autoloaded option written at most hourly); override with the new **Cloudflare Edge Page Caching** setting or the `ppspb_edge_page_caching_active` filter.
 * Edge on: still resets Cloudflare after a Purge All, once per request; further automatic resets within 2 minutes are merged into one trailing reset (`ppspb_edge_purge_debounce_seconds`).
+* Breeze lifetime advice: when Breeze "Purge Cache After" is one day or less, the settings screen and Site Health recommend 7 days, with a **Set to 7 days** button (updates Breeze's lifetime and Varnish lifetime, rewrites Breeze's config, and moves the next timed purge 7 days out; nothing is purged). Never changed automatically.
+* Smart Scan maps only published, public, indexable pages: password-protected pages and pages marked noindex (Yoast, Rank Math, SEOPress, The SEO Framework, AIOSEO legacy) are skipped and listed in the scan log.
+* Settings screen shows the last Smart Scan date and suggests a rescan after 90 days (no automatic rescan).
+* Settings screen says plainly when Cloudflare is not detected (nothing to gate).
 * Unit tests now load the include files (tests bootstrap defines `ABSPATH`).
 
 = 1.1.17 =

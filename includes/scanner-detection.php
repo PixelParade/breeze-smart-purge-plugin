@@ -114,3 +114,101 @@ function ppspb_detect_post_type_hub_builders(array $context) {
 
 	return $found_builders;
 }
+
+
+/**
+ * Post meta keys SEO plugins use to mark a single page noindex.
+ *
+ * @return array<string,string[]> meta key => values that mean noindex ('*array*' = array list containing "noindex").
+ */
+function ppspb_scan_noindex_meta_keys() {
+	return array(
+		'_yoast_wpseo_meta-robots-noindex' => array('1'),            // Yoast SEO (2 = forced index).
+		'_seopress_robots_index'           => array('yes'),          // SEOPress ("yes" = noindex on).
+		'_genesis_noindex'                 => array('1'),            // The SEO Framework.
+		'_aioseop_noindex'                 => array('on', '1'),      // All in One SEO (legacy meta).
+		'rank_math_robots'                 => array('*array*'),      // Rank Math: list such as ["noindex","nofollow"].
+	);
+}
+
+/**
+ * Whether SEO plugin meta marks a page noindex.
+ *
+ * @param array $meta meta key => value (single value as get_post_meta( $id, $key, true ) returns it).
+ * @return bool
+ */
+function ppspb_scan_meta_is_noindex(array $meta) {
+	foreach (ppspb_scan_noindex_meta_keys() as $key => $values) {
+		if (!isset($meta[$key]) || '' === $meta[$key]) {
+			continue;
+		}
+		$value = $meta[$key];
+		if (in_array('*array*', $values, true)) {
+			// get_post_meta() already unserializes; a plain string is one robots value.
+			if (!is_array($value)) {
+				$value = array($value);
+			}
+			if (is_array($value) && in_array('noindex', array_map('strtolower', array_map('strval', $value)), true)) {
+				return true;
+			}
+			continue;
+		}
+		if (in_array(strtolower((string) $value), $values, true)) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/**
+ * Why a page should not be mapped as a hub page ('' = map it).
+ *
+ * Only pages that are published, public (no password) and indexable are mapped, so duplicates, drafts and
+ * noindex copies (e.g. "/about-copy/") do not get purged on every save.
+ *
+ * @param array $page status, password, meta (see ppspb_scan_meta_is_noindex()).
+ * @return string ''|not_published|password|noindex
+ */
+function ppspb_scan_page_skip_reason(array $page) {
+	if (!isset($page['status']) || 'publish' !== $page['status']) {
+		return 'not_published';
+	}
+	if (!empty($page['password'])) {
+		return 'password';
+	}
+	if (!empty($page['meta']) && is_array($page['meta']) && ppspb_scan_meta_is_noindex($page['meta'])) {
+		return 'noindex';
+	}
+	return '';
+}
+
+/**
+ * Unix time of the last Smart Scan: the stored time, else parsed from the stored scan log
+ * ("Scan initiated at YYYY-MM-DD HH:MM:SS", site time; good to within a day).
+ *
+ * @param mixed  $stored ppspb_last_scan option.
+ * @param string $log    ppspb_scan_log option.
+ * @return int 0 when unknown.
+ */
+function ppspb_scan_last_time($stored, $log) {
+	if (is_numeric($stored) && (int) $stored > 0) {
+		return (int) $stored;
+	}
+	if (is_string($log) && preg_match('/Scan initiated at (\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})/', $log, $m)) {
+		$ts = strtotime($m[1] . ' UTC');
+		return false === $ts ? 0 : (int) $ts;
+	}
+	return 0;
+}
+
+/**
+ * Whether the last scan is old enough to suggest a rescan.
+ *
+ * @param int $last_scan Unix time, 0 = unknown.
+ * @param int $now       Unix time.
+ * @param int $days      Age threshold.
+ * @return bool
+ */
+function ppspb_scan_is_stale($last_scan, $now, $days = 90) {
+	return (int) $last_scan <= 0 || ((int) $now - (int) $last_scan) > (int) $days * 86400;
+}

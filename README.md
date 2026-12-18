@@ -72,6 +72,17 @@ That empties images, CSS, JS and fonts too. The microservice has no HTML-only, p
 - **Recommendation:** on edge-on sites keep Breeze "Purge Cache After" long (e.g. 10080 min); each timed purge still
   empties the edge, static files included.
 
+## Breeze lifetime advice and scan hygiene (1.1.18)
+
+- [includes/breeze-lifetime.php](includes/breeze-lifetime.php): when Breeze `breeze-b-ttl` is 1-1440 minutes, the
+  settings screen and Site Health recommend 10080. **Set to 7 days** (admin-post `ppspb_breeze_ttl_7d`, nonce +
+  `manage_options`, single site only) writes `breeze_basic_settings` `breeze-b-ttl` (and `breeze-ttl` if present),
+  `breeze_varnish_cache` `breeze-ttl`, calls `Breeze_ConfigCache::write_config_cache()`, then replaces the
+  `breeze_purge_cache` event with one at now + lifetime, so nothing purges immediately. Never automatic.
+- Smart Scan skips pages that are not published, password-protected, or noindex (Yoast, Rank Math, SEOPress, The SEO
+  Framework, AIOSEO legacy meta); filter `ppspb_scan_page_skip_reason`. Last scan time: option `ppspb_last_scan`
+  (older installs: parsed from the scan log); rescan suggested after 90 days.
+
 ## End-user documentation
 
 [readme.txt](readme.txt)

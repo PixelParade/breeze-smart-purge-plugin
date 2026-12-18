@@ -81,10 +81,14 @@ jobs:
             ob_start();
             ppspb_render_settings_page();
             $html = ob_get_clean();
-            echo strlen($html), "|", (false !== strpos($html, "ppspb-setting-edge-mode") ? "edge-ui" : "no-edge-ui"), "|", (false !== strpos($html, "Run Smart Scan") ? "scan-ui" : "no-scan-ui");
+            echo strlen($html), "|", (false !== strpos($html, "ppspb-setting-edge-mode") ? "edge-ui" : "no-edge-ui"), "|", (false !== strpos($html, "Run Smart Scan") ? "scan-ui" : "no-scan-ui"), "|", (false !== strpos($html, "Last Smart Scan") ? "scan-age" : "no-scan-age"), "|", (false !== strpos($html, "Set to 7 days") ? "ttl-button" : "no-ttl-button");
           ' 2>&1)
           echo "$out"
-          echo "$out" | grep -q "edge-ui|scan-ui" && echo "PASS settings render" || { echo "FAIL settings render"; fail=1; }
+          echo "$out" | grep -q "edge-ui|scan-ui|scan-age" && echo "PASS settings render" || { echo "FAIL settings render"; fail=1; }
+
+          echo "== Breeze lifetime (read-only)"
+          wp eval 'echo "lifetime: ", var_export(ppspb_breeze_current_lifetime(), true), " notice: ", ppspb_breeze_lifetime_needs_notice((int) ppspb_breeze_current_lifetime()) ? "yes" : "no", " next breeze_purge_cache: ", var_export(wp_next_scheduled("breeze_purge_cache"), true), "\n";' 2>&1 | grep -v mcp-adapter
+          wp eval '$r = ppspb_breeze_lifetime_site_health_result(); echo "site health: ", $r["status"], " | ", $r["label"], "\n";' 2>&1 | grep -v mcp-adapter
 
           echo "== edge gate status"
           wp eval '

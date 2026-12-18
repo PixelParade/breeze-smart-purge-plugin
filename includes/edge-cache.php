@@ -504,7 +504,7 @@ function ppspb_edge_trailing_purge() {
  */
 function ppspb_edge_status_text(array $status) {
 	if (!ppspb_breeze_cf_enabled()) {
-		return __('Breeze\'s Cloudways Cloudflare integration is not active here, so Breeze never resets Cloudflare and there is nothing to gate.', 'smart-purge-for-breeze-cache');
+		return __('Cloudflare not detected; nothing to gate. Breeze\'s Cloudways Cloudflare integration is not active on this site, so neither Breeze nor Smart Purge resets Cloudflare here and this setting has no effect.', 'smart-purge-for-breeze-cache');
 	}
 
 	$ago = static function ($ts) {
