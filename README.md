@@ -92,6 +92,13 @@ only `max-age=0` without `s-maxage` bypasses.
 - **Check Cloudflare now** (admin-post `ppspb_edge_live_check`): two `wp_remote_get` calls to the home page through
   Cloudflare; verdict caching / bypass / challenged / no_cloudflare / inconclusive, kept a day in transient
   `ppspb_edge_live_check`. A live "caching" result overrides the file reading.
+- The live check also reads the browser lifetime of the home page (`max-age`, else `Expires` minus `Date`; s-maxage
+  ignored). Over an hour (filter `ppspb_edge_browser_ttl_limit`) = warning on settings and Site Health: on
+  2026-12-18 ten sites that switched to Hybrid had Cloudflare holding `max-age=2592000` + `Expires` +30 days HTML from
+  the switch window, so browsers keep the page and purges cannot reach them. Fix: origin back to `max-age=0`, then
+  purge Cloudflare.
+- `private` / `no-store` / `no-cache` beat `s-maxage` (Breeze's Hybrid block appends `s-maxage=2592000` to every
+  response, private pages included). A Hybrid Breeze block with that append reads as not at risk.
 - Fix (outside Breeze's markers): `# BEGIN PP edge s-maxage` / `<IfModule mod_headers.c>` /
   `Header append Cache-Control "s-maxage=86400"` / `</IfModule>` / `# END PP edge s-maxage`. Shown, never written.
 

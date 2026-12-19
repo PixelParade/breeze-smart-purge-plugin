@@ -51,6 +51,8 @@ Since 1.1.18, when Cloudways Cloudflare **Edge Page Caching** is off, Cloudflare
 
 * Edge Page Caching health: when Cloudflare Edge Page Caching is on but the site's .htaccess sends HTML with `max-age=0` and no `s-maxage` (Breeze's browser-cache block in Breeze 2.6.x), the settings screen and Site Health warn that Cloudflare is not caching HTML and show the `.htaccess` block that fixes it. The plugin never edits `.htaccess` itself.
 * **Check Cloudflare now** button: requests the home page twice through Cloudflare and reports whether HTML is cached (HIT) or bypassed.
+* The same check warns when Cloudflare serves the home page with a long browser cache lifetime (`max-age` or `Expires` over an hour; filter `ppspb_edge_browser_ttl_limit`): visitors' browsers keep that copy and no purge reaches them.
+* `private`, `no-store` and `no-cache` now count as not cacheable even when `s-maxage` is appended to them.
 
 = 1.1.18 =
 

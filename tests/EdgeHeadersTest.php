@@ -78,6 +78,45 @@ class EdgeHeadersTest extends TestCase {
 		$this->assertTrue(ppspb_cache_control_allows_edge('public, max-age=600'));
 		$this->assertFalse(ppspb_cache_control_allows_edge('max-age=0'));
 		$this->assertFalse(ppspb_cache_control_allows_edge('no-cache, must-revalidate, max-age=0, no-store, private'));
+		// Breeze's Hybrid block appends s-maxage to every response, private pages included (cleanhill /team/ 2026-12-18).
+		$this->assertFalse(ppspb_cache_control_allows_edge('no-cache, must-revalidate, max-age=0, no-store, private, s-maxage=2592000'));
+		$this->assertTrue(ppspb_cache_control_allows_edge('max-age=2592000, s-maxage=2592000'));
+	}
+
+	public function test_hybrid_breeze_block_with_appended_s_maxage_is_not_at_risk() {
+		$text = $this->breeze_block() . "\n<IfModule mod_headers.c>\n    Header append Cache-Control \"s-maxage=2592000\"\n</IfModule>";
+		$this->assertFalse(ppspb_htaccess_html_cache_rules($text)['at_risk']);
+	}
+
+	public function test_browser_ttl_seconds() {
+		$this->assertSame(2592000, ppspb_browser_ttl_seconds(array('cache_control' => 'max-age=2592000, s-maxage=2592000')));
+		$this->assertSame(0, ppspb_browser_ttl_seconds(array('cache_control' => 'max-age=0, s-maxage=2592000')));
+		$this->assertSame(0, ppspb_browser_ttl_seconds(array('cache_control' => 'no-cache, max-age=600')));
+		$this->assertNull(ppspb_browser_ttl_seconds(array('cache_control' => 's-maxage=86400')), 's-maxage alone says nothing to browsers.');
+		$this->assertNull(ppspb_browser_ttl_seconds(array()));
+		// Expires only: measured from Date.
+		$this->assertSame(30 * 86400, ppspb_browser_ttl_seconds(array(
+			'expires' => 'Mon, 18 Jan 2027 03:00:00 GMT',
+			'date'    => 'Sat, 19 Dec 2026 03:00:00 GMT',
+		)));
+		// Expires in the past (Breeze "Expires 1984") and invalid Expires.
+		$this->assertSame(0, ppspb_browser_ttl_seconds(array('expires' => 'Wed, 11 Jan 1984 05:00:00 GMT', 'date' => 'Sat, 19 Dec 2026 03:00:00 GMT')));
+		$this->assertSame(0, ppspb_browser_ttl_seconds(array('expires' => '0')));
+		// max-age wins over Expires.
+		$this->assertSame(0, ppspb_browser_ttl_seconds(array('cache_control' => 'max-age=0', 'expires' => 'Mon, 18 Jan 2027 03:00:00 GMT', 'date' => 'Sat, 19 Dec 2026 03:00:00 GMT')));
+	}
+
+	public function test_live_browser_ttl_takes_longest_200() {
+		$live = array(
+			'time'   => strtotime('2026-12-19 03:00:00 UTC'),
+			'first'  => array('status' => 200, 'cache_control' => 'max-age=0, s-maxage=2592000', 'error' => ''),
+			'second' => array('status' => 200, 'cache_control' => 'max-age=2592000, s-maxage=2592000', 'error' => ''),
+		);
+		$this->assertSame(2592000, ppspb_edge_live_browser_ttl($live));
+		$live['second']['status'] = 403;
+		$this->assertSame(0, ppspb_edge_live_browser_ttl($live));
+		$this->assertNull(ppspb_edge_live_browser_ttl(null));
+		$this->assertNull(ppspb_edge_live_browser_ttl(array('first' => array('error' => 'timeout'))));
 	}
 
 	public function test_live_verdicts() {

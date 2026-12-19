@@ -93,10 +93,82 @@ function ppspb_cache_control_allows_edge($cache_control) {
 	if ('' === trim($cc)) {
 		return true; // No header: the Cloudways edge caches it.
 	}
+	// private / no-store / no-cache win over s-maxage (Breeze's Hybrid block appends s-maxage to every response,
+	// private pages included).
+	if (preg_match('/\b(?:no-cache|no-store|private)\b/', $cc)) {
+		return false;
+	}
 	if (preg_match('/\bs-maxage\s*=\s*[1-9]/', $cc)) {
 		return true;
 	}
-	return !preg_match('/\b(?:max-age\s*=\s*0|no-cache|no-store|private)\b/', $cc);
+	return !preg_match('/(?<![-\w])max-age\s*=\s*0\b/', $cc);
+}
+
+/**
+ * How long a browser may keep a response without asking again, from its Cache-Control and Expires headers.
+ *
+ * s-maxage is for shared caches and is ignored; max-age wins over Expires (RFC 9111).
+ *
+ * @param array    $probe cache_control, expires, date (header values; '' or missing = absent).
+ * @param int|null $now   Fallback for a missing Date header.
+ * @return int|null Seconds (0 = must revalidate), or null when neither header says.
+ */
+function ppspb_browser_ttl_seconds(array $probe, $now = null) {
+	$cc = strtolower(isset($probe['cache_control']) ? (string) $probe['cache_control'] : '');
+	if (preg_match('/\b(?:no-store|no-cache)\b/', $cc)) {
+		return 0;
+	}
+	if (preg_match('/(?<![-\w])max-age\s*=\s*"?(\d+)/', $cc, $m)) {
+		return (int) $m[1];
+	}
+	$expires = isset($probe['expires']) ? trim((string) $probe['expires']) : '';
+	if ('' === $expires) {
+		return null;
+	}
+	$exp_ts = strtotime($expires);
+	if (false === $exp_ts) {
+		return 0; // Invalid Expires (e.g. "0") means already expired.
+	}
+	$date_ts = isset($probe['date']) && '' !== (string) $probe['date'] ? strtotime((string) $probe['date']) : false;
+	$base    = false !== $date_ts ? $date_ts : (null === $now ? time() : (int) $now);
+	return max(0, $exp_ts - $base);
+}
+
+/**
+ * Longest browser lifetime the live check saw on the home page, or null when it could not tell.
+ *
+ * Only probes that came back 200 count.
+ *
+ * @param array|null $live Stored live check (first, second).
+ * @return int|null
+ */
+function ppspb_edge_live_browser_ttl($live) {
+	if (!is_array($live)) {
+		return null;
+	}
+	$ttl = null;
+	foreach (array('first', 'second') as $k) {
+		if (empty($live[$k]) || !is_array($live[$k]) || !empty($live[$k]['error'])) {
+			continue;
+		}
+		if (isset($live[$k]['status']) && 200 !== (int) $live[$k]['status']) {
+			continue;
+		}
+		$t = ppspb_browser_ttl_seconds($live[$k], isset($live['time']) ? (int) $live['time'] : null);
+		if (null !== $t && (null === $ttl || $t > $ttl)) {
+			$ttl = $t;
+		}
+	}
+	return $ttl;
+}
+
+/**
+ * Longest browser lifetime for HTML before the plugin warns (seconds).
+ *
+ * @return int
+ */
+function ppspb_edge_browser_ttl_limit() {
+	return (int) apply_filters('ppspb_edge_browser_ttl_limit', 3600);
 }
 
 /**
@@ -174,7 +246,10 @@ function ppspb_edge_confirmed_on(array $status) {
 /**
  * Whether to warn that Cloudflare is not caching HTML.
  *
- * @return array{warn:bool,rules:array|null,live:array|null}
+ * warn: edge on but HTML not cached. browser_warn: the home page reached a browser with a long lifetime (seen by
+ * the live check), so visitors keep it and a purge cannot reach them.
+ *
+ * @return array{warn:bool,browser_warn:bool,browser_ttl:int|null,rules:array|null,live:array|null}
  */
 function ppspb_edge_header_health() {
 	$status = ppspb_edge_page_caching_status();
@@ -190,10 +265,15 @@ function ppspb_edge_header_health() {
 		}
 	}
 
+	$browser_ttl  = ppspb_edge_live_browser_ttl($live);
+	$browser_warn = ppspb_breeze_cf_enabled() && null !== $browser_ttl && $browser_ttl > ppspb_edge_browser_ttl_limit();
+
 	return array(
-		'warn'  => $warn,
-		'rules' => $rules,
-		'live'  => $live,
+		'warn'         => $warn,
+		'browser_warn' => $browser_warn,
+		'browser_ttl'  => $browser_ttl,
+		'rules'        => $rules,
+		'live'         => $live,
 	);
 }
 
@@ -220,6 +300,8 @@ function ppspb_edge_live_probe() {
 		'cache_control'   => (string) wp_remote_retrieve_header($resp, 'cache-control'),
 		'cf_mitigated'    => (string) wp_remote_retrieve_header($resp, 'cf-mitigated'),
 		'cf_ray'          => (string) wp_remote_retrieve_header($resp, 'cf-ray'),
+		'expires'         => (string) wp_remote_retrieve_header($resp, 'expires'),
+		'date'            => (string) wp_remote_retrieve_header($resp, 'date'),
 		'error'           => '',
 	);
 }
@@ -271,6 +353,18 @@ function ppspb_edge_header_health_html() {
 			. '</p><pre style="background:#f6f7f7; padding:8px; overflow:auto;">' . esc_html($snippet) . '</pre></div>';
 	}
 
+	if ($health['browser_warn']) {
+		$html .= '<div class="notice notice-error inline" style="margin: 0 0 8px 0;"><p><strong>'
+			. esc_html(sprintf(
+				/* translators: %s: time span such as "30 days" */
+				__('Cloudflare served the home page with a browser cache lifetime of %s.', 'smart-purge-for-breeze-cache'),
+				human_time_diff(0, (int) $health['browser_ttl'])
+			))
+			. '</strong> '
+			. esc_html__('Visitors\' browsers keep that copy without asking again, and no purge can reach them. Make sure the origin sends HTML with "max-age=0" (Breeze\'s browser-cache rules), then purge Cloudflare so the edge drops the long-lived copy, and run this check again.', 'smart-purge-for-breeze-cache')
+			. '</p></div>';
+	}
+
 	$live = $health['live'];
 	if ($live) {
 		$labels = array(
@@ -283,10 +377,11 @@ function ppspb_edge_header_health_html() {
 		);
 		$verdict = isset($labels[$live['verdict']]) ? $labels[$live['verdict']] : $live['verdict'];
 		$detail  = isset($live['second']['cf_cache_status']) ? sprintf(
-			' (CF-Cache-Status %s then %s; Cache-Control "%s")',
+			' (CF-Cache-Status %s then %s; Cache-Control "%s"%s)',
 			isset($live['first']['cf_cache_status']) && '' !== $live['first']['cf_cache_status'] ? $live['first']['cf_cache_status'] : '-',
 			'' !== $live['second']['cf_cache_status'] ? $live['second']['cf_cache_status'] : '-',
-			isset($live['second']['cache_control']) ? $live['second']['cache_control'] : ''
+			isset($live['second']['cache_control']) ? $live['second']['cache_control'] : '',
+			!empty($live['second']['expires']) ? '; Expires "' . $live['second']['expires'] . '"' : ''
 		) : '';
 		$html .= '<p class="description" style="margin:0 0 6px 0;">' . esc_html(sprintf(
 			/* translators: 1: time span, 2: verdict */
@@ -324,19 +419,34 @@ function ppspb_edge_header_site_health_tests($tests) {
  */
 function ppspb_edge_header_site_health_result() {
 	$health = ppspb_edge_header_health();
+	$bad    = $health['warn'] || $health['browser_warn'];
+	$desc   = array();
+	if ($health['warn']) {
+		$desc[] = __('Pages send "Cache-Control: max-age=0" without s-maxage, so Cloudflare bypasses them and every visit is built in PHP.', 'smart-purge-for-breeze-cache');
+	}
+	if ($health['browser_warn']) {
+		$desc[] = sprintf(
+			/* translators: %s: time span such as "30 days" */
+			__('The last Cloudflare check saw the home page with a browser cache lifetime of %s: visitors keep that copy and a purge cannot reach them.', 'smart-purge-for-breeze-cache'),
+			human_time_diff(0, (int) $health['browser_ttl'])
+		);
+	}
+	if (!$bad) {
+		$desc[] = __('Either Edge Page Caching is off, or the origin lets Cloudflare cache HTML.', 'smart-purge-for-breeze-cache');
+	}
 	return array(
 		'label'       => $health['warn']
 			? __('Edge Page Caching is on but Cloudflare is not caching HTML', 'smart-purge-for-breeze-cache')
-			: __('No Cloudflare HTML caching problem found', 'smart-purge-for-breeze-cache'),
-		'status'      => $health['warn'] ? 'critical' : 'good',
+			: ($health['browser_warn']
+				? __('Cloudflare is serving HTML that browsers keep for a long time', 'smart-purge-for-breeze-cache')
+				: __('No Cloudflare HTML caching problem found', 'smart-purge-for-breeze-cache')),
+		'status'      => $bad ? 'critical' : 'good',
 		'badge'       => array(
 			'label' => __('Performance', 'smart-purge-for-breeze-cache'),
-			'color' => $health['warn'] ? 'red' : 'blue',
+			'color' => $bad ? 'red' : 'blue',
 		),
-		'description' => '<p>' . esc_html($health['warn']
-			? __('Pages send "Cache-Control: max-age=0" without s-maxage, so Cloudflare bypasses them and every visit is built in PHP.', 'smart-purge-for-breeze-cache')
-			: __('Either Edge Page Caching is off, or the origin lets Cloudflare cache HTML.', 'smart-purge-for-breeze-cache')) . '</p>',
-		'actions'     => $health['warn']
+		'description' => '<p>' . esc_html(implode(' ', $desc)) . '</p>',
+		'actions'     => $bad
 			? '<p><a href="' . esc_url(admin_url('options-general.php?page=' . PPSPB_PLUGIN_SLUG . '#ppspb-edge-health')) . '">' . esc_html__('See the fix in Smart Purge settings', 'smart-purge-for-breeze-cache') . '</a></p>'
 			: '',
 		'test'        => 'ppspb_edge_html_caching',
