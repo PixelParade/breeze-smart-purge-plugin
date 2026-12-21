@@ -1,0 +1,29 @@
+{
+  "mcpServers": {
+    "cloudways-full": {
+      "url": "https://mcp.cloudways.com/mcp/",
+      "headers": {
+        "X-Access-Token": "cw_your_full_scope_access_token",
+        "X-Mcp-Host": "cursor"
+      }
+    },
+    "novamira-breeze-smart-pur": {
+      "command": "npx",
+      "args": ["-y", "@automattic/mcp-wordpress-remote@latest"],
+      "env": {
+        "WP_API_URL": "https://breeze-smart-purge.pixelparade.dev/wp-json/mcp/novamira",
+        "WP_API_USERNAME": "your-email@example.com",
+        "WP_API_PASSWORD": "your-application-password"
+      }
+    },
+    "mainwp-pixelparade": {
+      "command": "npx",
+      "args": ["-y", "@mainwp/mcp"],
+      "env": {
+        "MAINWP_URL": "https://mainwp.pixelparade.co",
+        "MAINWP_USER": "your-email@example.com",
+        "MAINWP_APP_PASSWORD": "your-application-password"
+      }
+    }
+  }
+}

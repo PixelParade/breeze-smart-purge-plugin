@@ -24,3 +24,4 @@ scripts/test-admin-bar-staging.php
 assets/wporg/reference/
 .svn-wporg/
 tools/svn/
+.mcp.json
