@@ -475,7 +475,7 @@ function ppspb_handle_frontend_breeze_purge_links() {
     if (isset($_GET['breeze_purge'])) {
         check_admin_referer('breeze_purge_cache');
         ppspb_edge_mark_explicit_purge();
-        do_action('breeze_clear_all_cache');
+        do_action('breeze_clear_all_cache'); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Breeze's own clear-all hook.
         wp_safe_redirect(add_query_arg('breeze_post_cache', 'cleared', $redirect));
         exit;
     }
@@ -771,6 +771,7 @@ function ppspb_render_settings_page() {
     if ($is_agency_build) {
         $allowed_tabs[] = 'updates';
     }
+    // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only tab switch, checked against $allowed_tabs.
     $active_tab = isset($_GET['tab']) ? sanitize_key(wp_unslash($_GET['tab'])) : 'settings';
     if (!in_array($active_tab, $allowed_tabs, true)) {
         $active_tab = 'settings';
