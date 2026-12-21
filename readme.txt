@@ -47,6 +47,10 @@ Since 1.1.18, when Cloudways Cloudflare **Edge Page Caching** is off, Cloudflare
 
 == Changelog ==
 
+= 1.1.21 =
+
+* Agency updater: the GitHub release is now offered when WordPress checks for updates from WP-CLI (plugins load inside a function there, so the updater used to file the release under an empty plugin key and no update was offered). It also clears the older wordpress.org directory entry that WordPress can list for this plugin by name.
+
 = 1.1.20 =
 
 * Breeze lifetime advice: a **Keep N minutes** button next to **Set to 7 days** hides the advice for sites that need a short lifetime on purpose (event lists, feeds, live availability). It stores the choice only; Breeze is not changed and nothing is purged. The advice returns if the lifetime changes.

@@ -11,7 +11,9 @@ if (!defined('ABSPATH')) {
 	exit;
 }
 
-$ppspb_main_plugin = dirname(__DIR__) . '/smart-purge-for-breeze-cache.php';
+// $GLOBALS, not a bare top-level variable: WP-CLI loads plugins inside a function, where a bare assignment stays local
+// and the updater would file the release under an empty plugin key (no update offered under WP-CLI).
+$GLOBALS['ppspb_main_plugin'] = dirname(__DIR__) . '/smart-purge-for-breeze-cache.php';
 
 add_filter('pre_set_site_transient_update_plugins', 'ppspb_pre_set_github_plugin_update');
 add_filter('plugins_api', 'ppspb_plugins_api_github_info', 20, 3);
@@ -203,10 +205,17 @@ function ppspb_pre_set_github_plugin_update($transient) {
 		'requires_php' => '7.4',
 	);
 
+	// The wordpress.org directory can match this plugin by name and list its own (older) version under no_update.
 	if (version_compare($release['version'], $current_version, '>')) {
 		$transient->response[ $plugin_file ] = $update;
+		if (isset($transient->no_update[ $plugin_file ])) {
+			unset($transient->no_update[ $plugin_file ]);
+		}
 	} else {
 		$transient->no_update[ $plugin_file ] = $update;
+		if (isset($transient->response[ $plugin_file ])) {
+			unset($transient->response[ $plugin_file ]);
+		}
 	}
 
 	return $transient;
