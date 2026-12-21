@@ -89,7 +89,7 @@ jobs:
           echo "== Breeze lifetime (read-only)"
           wp eval 'echo "lifetime: ", var_export(ppspb_breeze_current_lifetime(), true), " notice: ", ppspb_breeze_lifetime_needs_notice((int) ppspb_breeze_current_lifetime()) ? "yes" : "no", " next breeze_purge_cache: ", var_export(wp_next_scheduled("breeze_purge_cache"), true), "\n";' 2>&1 | grep -v mcp-adapter
           wp eval '$r = ppspb_breeze_lifetime_site_health_result(); echo "site health: ", $r["status"], " | ", $r["label"], "\n";' 2>&1 | grep -v mcp-adapter
-          wp eval 'if (function_exists("ppspb_breeze_lifetime_kept")) { $h = ppspb_breeze_lifetime_notice_html(); echo "kept: ", ppspb_breeze_lifetime_kept(), " | keep button: ", (false !== strpos($h, "ppspb_breeze_ttl_keep") ? "yes" : "no"), " | keep handler: ", (has_action("admin_post_ppspb_breeze_ttl_keep") ? "yes" : "no"), "\n"; }' 2>&1 | grep -v mcp-adapter
+          wp eval 'if (function_exists("ppspb_breeze_lifetime_kept")) { $a = get_users(array("role" => "administrator", "number" => 1, "fields" => "ID")); wp_set_current_user((int) $a[0]); $h = ppspb_breeze_lifetime_notice_html(); echo "kept: ", ppspb_breeze_lifetime_kept(), " | keep button: ", (false !== strpos($h, "ppspb_breeze_ttl_keep") ? "yes" : "no"), " | keep handler: ", (has_action("admin_post_ppspb_breeze_ttl_keep") ? "yes" : "no"), "\n"; }' 2>&1 | grep -v mcp-adapter
 
           echo "== edge gate status"
           wp eval '
