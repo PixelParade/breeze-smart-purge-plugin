@@ -2,7 +2,7 @@
 /**
  * Plugin Name: PixelParade Smart Purge for Breeze Cache
  * Description: Intelligently purges CPT archives, taxonomies, and page-builder hub pages when content changes in Breeze Cache.
- * Version: 1.1.19
+ * Version: 1.1.20
  * Author: PixelParade LLC
  * Author URI: https://pixelparade.co
  * License: GPL v2 or later
@@ -24,7 +24,7 @@ if (!defined('PPSPB_PLUGIN_DISPLAY_NAME')) {
     define('PPSPB_PLUGIN_DISPLAY_NAME', 'PixelParade Smart Purge for Breeze Cache');
 }
 if (!defined('PPSPB_VERSION')) {
-    define('PPSPB_VERSION', '1.1.19');
+    define('PPSPB_VERSION', '1.1.20');
 }
 
 /**
