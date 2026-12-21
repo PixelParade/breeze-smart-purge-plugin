@@ -47,6 +47,10 @@ Since 1.1.18, when Cloudways Cloudflare **Edge Page Caching** is off, Cloudflare
 
 == Changelog ==
 
+= 1.1.20 =
+
+* Breeze lifetime advice: a **Keep N minutes** button next to **Set to 7 days** hides the advice for sites that need a short lifetime on purpose (event lists, feeds, live availability). It stores the choice only; Breeze is not changed and nothing is purged. The advice returns if the lifetime changes.
+
 = 1.1.19 =
 
 * Edge Page Caching health: when Cloudflare Edge Page Caching is on but the site's .htaccess sends HTML with `max-age=0` and no `s-maxage` (Breeze's browser-cache block in Breeze 2.6.x), the settings screen and Site Health warn that Cloudflare is not caching HTML and show the `.htaccess` block that fixes it. The plugin never edits `.htaccess` itself.

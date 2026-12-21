@@ -109,6 +109,9 @@ only `max-age=0` without `s-maxage` bypasses.
   `manage_options`, single site only) writes `breeze_basic_settings` `breeze-b-ttl` (and `breeze-ttl` if present),
   `breeze_varnish_cache` `breeze-ttl`, calls `Breeze_ConfigCache::write_config_cache()`, then replaces the
   `breeze_purge_cache` event with one at now + lifetime, so nothing purges immediately. Never automatic.
+- **Keep N minutes** (1.1.20, admin-post `ppspb_breeze_ttl_keep`, nonce + `manage_options`) stores the current
+  lifetime in `ppspb_breeze_ttl_kept` (not autoloaded) and hides the advice and the Site Health recommendation while
+  Breeze still has that lifetime. For the sites kept at 720 minutes on purpose (2026-12). Breeze is not touched.
 - Smart Scan skips pages that are not published or are password-protected (filter `ppspb_scan_page_skip_reason`).
   Noindex pages (Yoast, Rank Math, SEOPress, The SEO Framework, AIOSEO legacy meta) stay mapped, because visitors
   still see them and skipping them would leave them stale; the scan log flags them `[NOINDEX]` so copies such as
