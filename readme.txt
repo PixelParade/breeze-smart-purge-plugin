@@ -50,6 +50,7 @@ Since 1.1.18, when Cloudways Cloudflare **Edge Page Caching** is off, Cloudflare
 = 1.1.20 =
 
 * Breeze lifetime advice: a **Keep N minutes** button next to **Set to 7 days** hides the advice for sites that need a short lifetime on purpose (event lists, feeds, live availability). It stores the choice only; Breeze is not changed and nothing is purged. The advice returns if the lifetime changes.
+* The lifetime advice now names forms with a WordPress nonce as a reason to keep a lifetime under a day: a nonce expires after 12 to 24 hours, so a form on an older cached copy can fail to submit.
 
 = 1.1.19 =
 
