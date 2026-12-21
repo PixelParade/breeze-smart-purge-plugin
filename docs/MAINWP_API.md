@@ -122,7 +122,7 @@ See [MainWP API introduction](https://docs.mainwp.com/api-reference/introduction
 | Item | Note |
 |------|------|
 | Frontend redirect | `https://pixelparade.co/` (`.co`, not `.com`) |
-| Basic auth | wp-admin prompt only (user `pp` + your Dashboard Lock password). The wp-login.php prompt was removed 2026-12-21 because it broke MainWP sign-in (wpcp-debug `01c1982`) |
+| Basic auth | wp-admin prompt only (Dashboard Lock user and password, kept out of this public repo). The wp-login.php prompt was removed 2026-12-21 because it broke MainWP sign-in (wpcp-debug `01c1982`) |
 | mu-plugin | `scripts/pp-mainwp-dashboard-lock-redirect.php` on dashboard site `wp-content/mu-plugins/` |
 
 The extension stores redirect URL in `mainwp_cal_options`, but its redirect hook does not run for logged-out frontend visits. The mu-plugin applies the same 301 redirect on `init`. Verify: `curl -I https://mainwp.pixelparade.co/` should show `Location: https://pixelparade.co/`.
