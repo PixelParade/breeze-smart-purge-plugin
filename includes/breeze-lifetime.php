@@ -50,10 +50,14 @@ function ppspb_breeze_lifetime_minutes($basic) {
  * Whether the lifetime is short enough to recommend a longer one.
  *
  * @param int $minutes Lifetime in minutes.
+ * @param int $kept    Lifetime an admin chose to keep ("Keep N minutes"), 0 when none.
  * @return bool
  */
-function ppspb_breeze_lifetime_needs_notice($minutes) {
+function ppspb_breeze_lifetime_needs_notice($minutes, $kept = 0) {
 	$minutes = (int) $minutes;
+	if ($minutes > 0 && (int) $kept === $minutes) {
+		return false;
+	}
 	return $minutes > 0 && $minutes <= 1440;
 }
 
@@ -93,6 +97,29 @@ function ppspb_breeze_current_lifetime() {
 		return null;
 	}
 	return ppspb_breeze_lifetime_minutes(get_option('breeze_basic_settings', array()));
+}
+
+/**
+ * Lifetime an admin chose to keep on purpose, 0 when none. A different lifetime brings the advice back.
+ *
+ * @return int
+ */
+function ppspb_breeze_lifetime_kept() {
+	return (int) get_option('ppspb_breeze_ttl_kept', 0);
+}
+
+/**
+ * Remember the current lifetime as kept on purpose, so the advice stops showing for it.
+ *
+ * @return bool
+ */
+function ppspb_breeze_keep_lifetime() {
+	$minutes = ppspb_breeze_current_lifetime();
+	if (null === $minutes || $minutes <= 0) {
+		return false;
+	}
+	update_option('ppspb_breeze_ttl_kept', $minutes, false);
+	return true;
 }
 
 /**
@@ -149,15 +176,21 @@ function ppspb_breeze_lifetime_notice_html() {
 
 	$html = '';
 	if (isset($_GET['ppspb_ttl'])) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- display only.
-		$ok    = 'set' === sanitize_key(wp_unslash($_GET['ppspb_ttl'])); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$html .= '<div class="notice ' . ($ok ? 'notice-success' : 'notice-error') . ' is-dismissible"><p>'
-			. esc_html($ok
-				? sprintf(/* translators: %d: minutes */ __('Breeze "Purge Cache After" is now %d minutes (7 days). The next timed purge is 7 days from now; nothing was purged.', 'smart-purge-for-breeze-cache'), $minutes)
-				: __('Breeze lifetime was not changed.', 'smart-purge-for-breeze-cache'))
-			. '</p></div>';
+		$result = sanitize_key(wp_unslash($_GET['ppspb_ttl'])); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$ok     = in_array($result, array('set', 'kept'), true);
+		if ('kept' === $result) {
+			/* translators: %d: minutes */
+			$message = sprintf(__('Breeze "Purge Cache After" stays at %d minutes. This advice is hidden until the lifetime changes; nothing was purged.', 'smart-purge-for-breeze-cache'), $minutes);
+		} elseif ($ok) {
+			/* translators: %d: minutes */
+			$message = sprintf(__('Breeze "Purge Cache After" is now %d minutes (7 days). The next timed purge is 7 days from now; nothing was purged.', 'smart-purge-for-breeze-cache'), $minutes);
+		} else {
+			$message = __('Breeze lifetime was not changed.', 'smart-purge-for-breeze-cache');
+		}
+		$html .= '<div class="notice ' . ($ok ? 'notice-success' : 'notice-error') . ' is-dismissible"><p>' . esc_html($message) . '</p></div>';
 	}
 
-	if (!ppspb_breeze_lifetime_needs_notice($minutes)) {
+	if (!ppspb_breeze_lifetime_needs_notice($minutes, ppspb_breeze_lifetime_kept())) {
 		return $html;
 	}
 
@@ -169,8 +202,12 @@ function ppspb_breeze_lifetime_notice_html() {
 
 	if (ppspb_breeze_lifetime_can_set()) {
 		$url   = wp_nonce_url(admin_url('admin-post.php?action=ppspb_breeze_ttl_7d'), 'ppspb_breeze_ttl_7d');
+		$keep  = wp_nonce_url(admin_url('admin-post.php?action=ppspb_breeze_ttl_keep'), 'ppspb_breeze_ttl_keep');
 		$html .= '<p><a class="button button-primary" href="' . esc_url($url) . '">'
 			. esc_html__('Set to 7 days', 'smart-purge-for-breeze-cache')
+			. '</a> <a class="button" href="' . esc_url($keep) . '">'
+			/* translators: %d: minutes */
+			. esc_html(sprintf(__('Keep %d minutes', 'smart-purge-for-breeze-cache'), $minutes))
 			. '</a> <span class="description">'
 			. esc_html__('Updates Breeze\'s "Purge Cache After" and Varnish lifetime and moves the next timed purge to 7 days from now. Nothing is purged now.', 'smart-purge-for-breeze-cache')
 			. '</span></p>';
@@ -197,6 +234,21 @@ function ppspb_breeze_ttl_7d_handler() {
 }
 
 /**
+ * admin-post handler for the "Keep N minutes" button: stores the choice only, Breeze is not touched.
+ */
+function ppspb_breeze_ttl_keep_handler() {
+	check_admin_referer('ppspb_breeze_ttl_keep');
+	if (!current_user_can('manage_options')) {
+		wp_die(esc_html__('Sorry, you are not allowed to change this.', 'smart-purge-for-breeze-cache'), '', array('response' => 403));
+	}
+
+	$ok = ppspb_breeze_keep_lifetime();
+
+	wp_safe_redirect(add_query_arg('ppspb_ttl', $ok ? 'kept' : 'failed', admin_url('options-general.php?page=' . PPSPB_PLUGIN_SLUG)));
+	exit;
+}
+
+/**
  * Site Health recommendation.
  *
  * @param array $tests Site Health tests.
@@ -217,12 +269,19 @@ function ppspb_breeze_lifetime_site_health_tests($tests) {
  */
 function ppspb_breeze_lifetime_site_health_result() {
 	$minutes = ppspb_breeze_current_lifetime();
-	$short   = null !== $minutes && ppspb_breeze_lifetime_needs_notice($minutes);
+	$short   = null !== $minutes && ppspb_breeze_lifetime_needs_notice($minutes, ppspb_breeze_lifetime_kept());
+	$kept    = !$short && null !== $minutes && ppspb_breeze_lifetime_needs_notice($minutes);
+
+	if ($kept) {
+		$good = __('Breeze cache lifetime kept on purpose', 'smart-purge-for-breeze-cache');
+	} else {
+		$good = __('Breeze cache lifetime is longer than a day', 'smart-purge-for-breeze-cache');
+	}
 
 	return array(
 		'label'       => $short
 			? __('Breeze purges the whole page cache at least once a day', 'smart-purge-for-breeze-cache')
-			: __('Breeze cache lifetime is longer than a day', 'smart-purge-for-breeze-cache'),
+			: $good,
 		'status'      => $short ? 'recommended' : 'good',
 		'badge'       => array(
 			'label' => __('Performance', 'smart-purge-for-breeze-cache'),
@@ -230,7 +289,9 @@ function ppspb_breeze_lifetime_site_health_result() {
 		),
 		'description' => '<p>' . esc_html($short
 			? sprintf(/* translators: %d: minutes */ __('Breeze "Purge Cache After" is %d minutes, so every page goes cold at least daily. With Smart Purge clearing edited pages and their hub pages, 7 days (10080 minutes) is recommended, unless pages show content that changes without a post save (event lists, external feeds, live availability).', 'smart-purge-for-breeze-cache'), $minutes)
-			: __('Pages stay cached between edits instead of being wiped every day.', 'smart-purge-for-breeze-cache')) . '</p>',
+			: ($kept
+				? __('An administrator chose to keep this lifetime in Smart Purge settings. The advice comes back if the lifetime changes.', 'smart-purge-for-breeze-cache')
+				: __('Pages stay cached between edits instead of being wiped every day.', 'smart-purge-for-breeze-cache'))) . '</p>',
 		'actions'     => $short
 			? '<p><a href="' . esc_url(admin_url('options-general.php?page=' . PPSPB_PLUGIN_SLUG)) . '">' . esc_html__('Review in Smart Purge settings', 'smart-purge-for-breeze-cache') . '</a></p>'
 			: '',
@@ -243,5 +304,6 @@ function ppspb_breeze_lifetime_site_health_result() {
  */
 function ppspb_breeze_lifetime_register_hooks() {
 	add_action('admin_post_ppspb_breeze_ttl_7d', 'ppspb_breeze_ttl_7d_handler');
+	add_action('admin_post_ppspb_breeze_ttl_keep', 'ppspb_breeze_ttl_keep_handler');
 	add_filter('site_status_tests', 'ppspb_breeze_lifetime_site_health_tests');
 }

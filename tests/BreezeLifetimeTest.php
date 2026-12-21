@@ -46,6 +46,35 @@ class BreezeLifetimeTest extends TestCase {
 		$this->assertFalse(ppspb_breeze_lifetime_needs_notice(10080));
 	}
 
+	public function test_kept_lifetime_hides_advice_until_it_changes() {
+		$this->assertFalse(ppspb_breeze_lifetime_needs_notice(720, 720), 'Kept on purpose: no advice.');
+		$this->assertTrue(ppspb_breeze_lifetime_needs_notice(1440, 720), 'Lifetime changed since: advice returns.');
+		$this->assertFalse(ppspb_breeze_lifetime_needs_notice(0, 0), 'Nothing kept and timed purge off.');
+	}
+
+	public function test_keep_lifetime_stores_current_value_and_leaves_breeze_alone() {
+		update_option('breeze_basic_settings', array('breeze-b-ttl' => 720));
+		$this->assertSame(0, ppspb_breeze_lifetime_kept());
+
+		$this->assertTrue(ppspb_breeze_keep_lifetime());
+
+		$this->assertSame(720, ppspb_breeze_lifetime_kept());
+		$this->assertFalse($GLOBALS['ppspb_test']['autoload']['ppspb_breeze_ttl_kept']);
+		$this->assertSame(array('breeze-b-ttl' => 720), get_option('breeze_basic_settings'));
+		$this->assertSame(0, Breeze_ConfigCache::$writes);
+		$this->assertFalse(wp_next_scheduled('breeze_purge_cache'), 'Keeping schedules nothing.');
+		$this->assertFalse(ppspb_breeze_lifetime_needs_notice(ppspb_breeze_current_lifetime(), ppspb_breeze_lifetime_kept()));
+
+		update_option('breeze_basic_settings', array('breeze-b-ttl' => 60));
+		$this->assertTrue(ppspb_breeze_lifetime_needs_notice(ppspb_breeze_current_lifetime(), ppspb_breeze_lifetime_kept()));
+	}
+
+	public function test_keep_lifetime_refuses_timed_purge_off() {
+		update_option('breeze_basic_settings', array('breeze-b-ttl' => 0));
+		$this->assertFalse(ppspb_breeze_keep_lifetime());
+		$this->assertSame(0, ppspb_breeze_lifetime_kept());
+	}
+
 	public function test_apply_lifetime_sets_every_key_breeze_reads() {
 		list($basic, $varnish) = ppspb_breeze_apply_lifetime(
 			array('breeze-active' => '1', 'breeze-b-ttl' => 1440, 'breeze-ttl' => 1440),

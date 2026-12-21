@@ -1278,6 +1278,7 @@ function ppspb_plugin_uninstall() {
     delete_option('ppspb_agency_github_token');
     delete_option('ppspb_options_migrated');
     delete_option('ppspb_edge_state');
+    delete_option('ppspb_breeze_ttl_kept');
     delete_option('ppspb_last_scan');
     delete_transient('ppspb_edge_live_check');
     delete_option('ppspb_edge_last_purge');
