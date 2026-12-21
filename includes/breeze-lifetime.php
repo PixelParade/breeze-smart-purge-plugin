@@ -300,10 +300,69 @@ function ppspb_breeze_lifetime_site_health_result() {
 }
 
 /**
+ * Extra breeze_purge_cache events in a WordPress cron array: every one but the earliest.
+ *
+ * Breeze schedules its timed purge on init when none is pending, with no lock, so two requests at once can each add
+ * one and the site gets two full purges per lifetime (seen on a live site, 2026-12-21).
+ *
+ * @param mixed $crons Cron array as _get_cron_array() returns it.
+ * @return array<int,array{0:int,1:array}> Timestamp and args of each event to remove.
+ */
+function ppspb_breeze_duplicate_purge_events($crons) {
+	$found = array();
+	if (!is_array($crons)) {
+		return $found;
+	}
+	foreach ($crons as $timestamp => $hooks) {
+		if (!is_array($hooks) || empty($hooks['breeze_purge_cache']) || !is_array($hooks['breeze_purge_cache'])) {
+			continue;
+		}
+		foreach ($hooks['breeze_purge_cache'] as $event) {
+			$found[] = array((int) $timestamp, isset($event['args']) && is_array($event['args']) ? $event['args'] : array());
+		}
+	}
+	if (count($found) < 2) {
+		return array();
+	}
+	usort($found, function ($a, $b) {
+		return $a[0] - $b[0];
+	});
+	return array_slice($found, 1);
+}
+
+/**
+ * Remove duplicate breeze_purge_cache events, keeping the earliest. Runs in admin and cron requests only.
+ *
+ * @return int Number removed.
+ */
+function ppspb_breeze_dedupe_purge_events() {
+	if (!function_exists('_get_cron_array')) {
+		return 0;
+	}
+	$removed = 0;
+	foreach (ppspb_breeze_duplicate_purge_events(_get_cron_array()) as $event) {
+		if (wp_unschedule_event($event[0], 'breeze_purge_cache', $event[1])) {
+			$removed++;
+		}
+	}
+	return $removed;
+}
+
+/**
+ * init callback for the duplicate guard.
+ */
+function ppspb_breeze_maybe_dedupe_purge_events() {
+	if (defined('BREEZE_VERSION') && (is_admin() || wp_doing_cron())) {
+		ppspb_breeze_dedupe_purge_events();
+	}
+}
+
+/**
  * Register hooks.
  */
 function ppspb_breeze_lifetime_register_hooks() {
 	add_action('admin_post_ppspb_breeze_ttl_7d', 'ppspb_breeze_ttl_7d_handler');
 	add_action('admin_post_ppspb_breeze_ttl_keep', 'ppspb_breeze_ttl_keep_handler');
 	add_filter('site_status_tests', 'ppspb_breeze_lifetime_site_health_tests');
+	add_action('init', 'ppspb_breeze_maybe_dedupe_purge_events', 99);
 }

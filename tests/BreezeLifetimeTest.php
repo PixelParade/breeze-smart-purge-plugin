@@ -75,6 +75,23 @@ class BreezeLifetimeTest extends TestCase {
 		$this->assertSame(0, ppspb_breeze_lifetime_kept());
 	}
 
+	public function test_duplicate_purge_events_keep_the_earliest() {
+		$crons = array(
+			1000 => array('breeze_purge_cache' => array('40cd750bba9870f18aada2478b24840a' => array('schedule' => 'breeze_varnish_time', 'args' => array()))),
+			1002 => array(
+				'breeze_purge_cache' => array('40cd750bba9870f18aada2478b24840a' => array('schedule' => 'breeze_varnish_time', 'args' => array())),
+				'wp_version_check'   => array('x' => array('schedule' => 'twicedaily', 'args' => array())),
+			),
+			500  => array('wp_version_check' => array('x' => array('schedule' => 'twicedaily', 'args' => array()))),
+			'version' => 2,
+		);
+		$this->assertSame(array(array(1002, array())), ppspb_breeze_duplicate_purge_events($crons));
+
+		unset($crons[1002]['breeze_purge_cache']);
+		$this->assertSame(array(), ppspb_breeze_duplicate_purge_events($crons), 'One event: nothing to remove.');
+		$this->assertSame(array(), ppspb_breeze_duplicate_purge_events(false));
+	}
+
 	public function test_apply_lifetime_sets_every_key_breeze_reads() {
 		list($basic, $varnish) = ppspb_breeze_apply_lifetime(
 			array('breeze-active' => '1', 'breeze-b-ttl' => 1440, 'breeze-ttl' => 1440),
