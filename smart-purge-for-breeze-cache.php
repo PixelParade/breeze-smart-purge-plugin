@@ -418,18 +418,19 @@ function ppspb_enqueue_frontend_breeze_toolbar_assets() {
     );
 
     $min              = (defined('SCRIPT_DEBUG') && SCRIPT_DEBUG) ? '' : '.min';
-    $breeze_admin_file = BREEZE_PLUGIN_DIR . 'inc/breeze-admin.php';
+    // plugins_url() resolves from this file's folder, and Breeze keeps assets/ at its root, not in inc/.
+    $breeze_main_file = BREEZE_PLUGIN_DIR . 'breeze.php';
 
     wp_enqueue_style(
         'breeze-notice',
-        plugins_url('assets/css/breeze-admin-global.css', $breeze_admin_file),
+        plugins_url('assets/css/breeze-admin-global.css', $breeze_main_file),
         [],
         BREEZE_VERSION
     );
 
     wp_enqueue_script(
         'breeze-backend',
-        plugins_url('assets/js/breeze-main' . $min . '.js', $breeze_admin_file),
+        plugins_url('assets/js/breeze-main' . $min . '.js', $breeze_main_file),
         array('jquery', 'ppspb-ajaxurl'),
         BREEZE_VERSION,
         true
